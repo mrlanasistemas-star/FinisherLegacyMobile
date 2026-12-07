@@ -10,8 +10,16 @@ const design = {
 };
 
 describe('tagDesignSchema', () => {
-  it('accepts the documented contract', () => {
-    expect(tagDesignSchema.parse(design)).toEqual(design);
+  it('accepts the documented (older) contract', () => {
+    expect(tagDesignSchema.parse(design)).toMatchObject(design);
+  });
+
+  it('accepts the redesign preset fields, with aliases, and keeps phrase null vs absent', () => {
+    const parsed = parseTagDesign({ preset: 'grafito-oro', metal: 'rose_gold', front_phrase: 'Finish what you started.', band_color: '#D4A24C' });
+    expect(parsed).toMatchObject({ preset: 'grafito-oro', frame_metal: 'rose_gold', phrase: 'Finish what you started.', band_color: '#D4A24C', name_line: null });
+    expect(parseTagDesign({ preset: 'rose' })?.phrase).toBeUndefined();
+    expect(parseTagDesign({ preset: 'rose', phrase: null })?.phrase).toBeNull();
+    expect(parseTagDesign({ preset: 'rose', show_phrase: false })?.phrase).toBeNull();
   });
 
   it('normalizes empty strings and invalid accents to null', () => {
@@ -29,7 +37,8 @@ describe('tagDesignSchema', () => {
     expect(parseTagDesign(undefined)).toBeNull();
     expect(parseTagDesign(null)).toBeNull();
     expect(parseTagDesign({ ...design, name_line: '' })).toBeNull();
-    expect(parseTagDesign({ ...design, back_line: undefined })).toBeNull();
+    expect(parseTagDesign({ ...design, back_line: undefined })?.back_line).toBeNull();
+    expect(parseTagDesign({ accent: '#abc' })).toBeNull();
     expect(parseTagDesign('VERACRUZ')).toBeNull();
   });
 

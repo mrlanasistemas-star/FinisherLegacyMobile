@@ -44,7 +44,7 @@ export const StoreProductTile = memo(function StoreProductTile({ product, onPres
         <View style={{ aspectRatio: hero ? 4 / 3 : 4 / 5, borderRadius: hero ? 20 : 16, overflow: 'hidden', borderCurve: 'continuous', backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.hairline }}>
           {face ? (
             // Finisher Legacy Tags are drawn from their `tag_design` — the same art as the web.
-            <TagStage accent={product.tag_design?.accent} bordered={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', opacity: soldOut ? 0.6 : 1 }}>
+            <TagStage accent={face.accent} bordered={false} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', opacity: soldOut ? 0.6 : 1 }}>
               <TagRender face={face} size="sm" width={hero ? 96 : 66} style={{ transform: [{ rotate: '-4deg' }] }} />
             </TagStage>
           ) : product.image_url ? (

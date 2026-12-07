@@ -29,6 +29,7 @@ import { formatMoney } from '@/utils/money';
 import { CollectionCarousel, type CarouselItem } from './components/collection-carousel';
 import { StoreProductTile } from './components/store-product-tile';
 import { isTagProduct, tagFaceFrom } from './tag-design';
+import { GRID_PERF } from '@/components/ui/list-perf';
 
 const GRID_GAP = spacing.md;
 const NAV_HEIGHT = 52;
@@ -44,8 +45,7 @@ function collectionItem(collection: StoreCollection, t: Translate, tc: Translate
     eyebrow,
     subtitle: collection.tagline,
     cta: collection.products_count ? tc('Ver {count} pieza|Ver {count} piezas', collection.products_count) : t('Ver colección'),
-    face: tagFaceFrom(collection.tag_design, { name: collection.destination ?? collection.name, discipline: collection.discipline }),
-    accent: collection.tag_design?.accent ?? null,
+    face: tagFaceFrom(collection.tag_design, { name: collection.name, discipline: collection.discipline }),
     onPress: () => openCollection(collection),
   };
 }
@@ -58,7 +58,6 @@ function tagProductItem(product: ProductSummary, t: Translate): CarouselItem {
     subtitle: null,
     cta: product.from_price_minor !== null ? t('Desde {price}', { price: formatMoney(product.from_price_minor, product.currency) }) : t('Ver pieza'),
     face: tagFaceFrom(product.tag_design, { name: product.name }),
-    accent: product.tag_design?.accent ?? null,
     onPress: () => openProduct(product),
   };
 }
@@ -145,6 +144,7 @@ export function StoreHomeScreen() {
           showsVerticalScrollIndicator={false}
           numColumns={2}
           keyExtractor={(item) => item.uuid}
+          {...GRID_PERF}
           columnWrapperStyle={{ gap: GRID_GAP }}
           contentContainerStyle={{ gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: insets.top + NAV_HEIGHT, paddingBottom: spacing.xxl, flexGrow: 1 }}
           ListHeaderComponent={header}

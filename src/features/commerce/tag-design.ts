@@ -1,14 +1,105 @@
 import { getRegionalLocale } from '@/i18n';
-import { parseTagDesign } from '@/schemas/store';
+import { parseTagDesign, type TagDesign } from '@/schemas/store';
 import { palette } from '@/theme/tokens';
+
+/**
+ * The Finisher Legacy Tag (2026-12 redesign): vertical ≈1:2 rigid PVC card
+ * with chamfered (octagonal) corners, a thin polished metal rim, a carbon
+ * print, a horizontal slot near the top threaded by a flat black woven
+ * strap, the metallic FL monogram, a gold condensed italic phrase,
+ * "FINISHER LEGACY" in spaced caps and the NFC wave. Four designs replace
+ * the old destination fronts (Cozumel / Veracruz / Valle de Bravo).
+ */
+export type TagPresetId = 'carmesi' | 'rose' | 'grafito-oro' | 'carbono-forjado';
+export type TagMetal = 'rose_gold' | 'silver' | 'gold';
+export type TagPattern = 'carbon_stripes' | 'forged_carbon';
+
+export interface TagPalette {
+  /** Print gradient, top-left → bottom-right. */
+  base: [string, string];
+  /** Carbon weave stripes over the base. */
+  weave: string;
+  /** The design's band/blade colour (crimson sweep, blush band, gold blade…). */
+  band: string;
+  /** Lighter end of the band. */
+  bandLight: string;
+}
+
+export interface TagPreset {
+  id: TagPresetId;
+  /** Display name ("Grafito Oro") — a product name, never translated. */
+  name: string;
+  /** Front phrase printed on the piece (English, part of the product). */
+  phrase: string;
+  metal: TagMetal;
+  pattern: TagPattern;
+  colors: TagPalette;
+  /** Soft glow behind the piece on light stages. */
+  accent: string;
+}
+
+export const TAG_PRESETS: Record<TagPresetId, TagPreset> = {
+  carmesi: {
+    id: 'carmesi',
+    name: 'Carmesí',
+    phrase: 'REMEMBER WHY YOU STARTED.',
+    metal: 'rose_gold',
+    pattern: 'carbon_stripes',
+    colors: { base: ['#8A1428', '#3A0711'], weave: '#A21D34', band: '#B8233F', bandLight: '#E0435F' },
+    accent: '#A3203A',
+  },
+  rose: {
+    id: 'rose',
+    name: 'Rosé',
+    phrase: 'WHAT WE DO IN LIFE ECHOES IN ETERNITY.',
+    metal: 'rose_gold',
+    pattern: 'carbon_stripes',
+    colors: { base: ['#202024', '#0B0B0C'], weave: '#3A3A40', band: '#D98E98', bandLight: '#F3C2C4' },
+    accent: '#D98E98',
+  },
+  'grafito-oro': {
+    id: 'grafito-oro',
+    name: 'Grafito Oro',
+    phrase: 'FINISH WHAT YOU STARTED.',
+    metal: 'gold',
+    pattern: 'carbon_stripes',
+    colors: { base: ['#34343A', '#121214'], weave: '#45454C', band: '#D4A24C', bandLight: '#F4D58D' },
+    accent: '#C9A45C',
+  },
+  'carbono-forjado': {
+    id: 'carbono-forjado',
+    name: 'Carbono Forjado',
+    phrase: 'EVERY MILE HAS A STORY.',
+    metal: 'silver',
+    pattern: 'forged_carbon',
+    colors: { base: ['#26262A', '#0D0D0F'], weave: '#4A4A52', band: '#151517', bandLight: '#D2A679' },
+    accent: '#9EA2AA',
+  },
+};
+
+export const TAG_PRESET_ORDER: TagPresetId[] = ['carmesi', 'rose', 'grafito-oro', 'carbono-forjado'];
+
+/** Polished metal gradient stops (light → shadow → highlight → shadow). */
+export const METAL_STOPS: Record<TagMetal, [string, string, string, string]> = {
+  rose_gold: ['#FBE3D6', '#D9A088', '#FCEDE4', '#8D5A47'],
+  silver: ['#FFFFFF', '#C3C7CD', '#FFFFFF', '#6D7178'],
+  /** Champagne gold (Grafito Oro). */
+  gold: ['#F8EBCF', '#D2B07A', '#FBF1DC', '#86683D'],
+};
 
 /** What `TagRender` draws — resolved once from an API `tag_design` (or its absence). */
 export interface TagFace {
-  /** Destination illustration for the front; `null` → black-and-gold front. */
-  artUrl: string | null;
-  /** Hex accent for glows/rules on the fallback front. */
+  preset: TagPresetId;
+  /** "Carmesí" — the design's display name. */
+  designName: string;
+  /** Upper-cased front phrase; `null` → the "TAP NFC" variant. */
+  phrase: string | null;
+  metal: TagMetal;
+  pattern: TagPattern;
+  colors: TagPalette;
+  /** Hex accent for the stage glow. */
   accent: string;
-  /** Upper-cased name for the spaced-caps line ("VERACRUZ"). */
+  /** Upper-cased name for labels ("GRAFITO ORO", or the server's name line). */
   nameLine: string;
   /** "TRIATLÓN 2026" — upper-cased, optional. */
   disciplineLine: string | null;
@@ -16,37 +107,114 @@ export interface TagFace {
   backLine: string;
   /** Remote official monogram; `null` → bundled fl-monograma.png. */
   monogramUrl: string | null;
+  /** Static 3D render of this design (`tag-art-v2`), when the server has one. */
+  renderUrl: string | null;
 }
 
-/** The phrase engraved on the physical piece: part of the product, not interface text — never translated. */
+/** The phrase engraved on the back: part of the product, not interface text — never translated. */
 export const DEFAULT_BACK_LINE = 'TU HISTORIA SIGUE VIVA';
 
 const upper = (value: string) => value.toLocaleUpperCase(getRegionalLocale());
 
+const fold = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase();
+
+/** Any spelling of a preset ("Grafito_Oro", "graphite-gold", "Carmesí") → its id. */
+export function presetIdFrom(value: string | null | undefined): TagPresetId | null {
+  if (!value) return null;
+  const v = fold(value);
+  if (/grafito|graphite|gold.?blade/.test(v)) return 'grafito-oro';
+  if (/forj|forged/.test(v)) return 'carbono-forjado';
+  if (/carmes|crimson/.test(v)) return 'carmesi';
+  if (/\brose?\b|blush/.test(v)) return 'rose';
+  return null;
+}
+
+/** Without a preset (or a name that names one) a tag is drawn as Grafito Oro — same rule as the web. */
+export const DEFAULT_PRESET: TagPresetId = 'grafito-oro';
+
+function resolvePreset(parsed: TagDesign | null, names: (string | null | undefined)[]): TagPreset {
+  const explicit = presetIdFrom(parsed?.preset);
+  if (explicit) return TAG_PRESETS[explicit];
+  if (parsed?.pattern && /forg|forj/.test(fold(parsed.pattern))) return TAG_PRESETS['carbono-forjado'];
+  for (const name of names) {
+    const named = presetIdFrom(name);
+    if (named) return TAG_PRESETS[named];
+  }
+  return TAG_PRESETS[DEFAULT_PRESET];
+}
+
+function metalFrom(value: string | null | undefined, fallback: TagMetal): TagMetal {
+  if (!value) return fallback;
+  const v = fold(value);
+  if (/silver|plata|platead|chrome|cromo|steel|acero/.test(v)) return 'silver';
+  if (/rose|rosa|cobre|copper/.test(v)) return 'rose_gold';
+  if (/gold|oro|dorad|champag/.test(v)) return 'gold';
+  return fallback;
+}
+
+function patternFrom(value: string | null | undefined, fallback: TagPattern): TagPattern {
+  if (!value) return fallback;
+  const v = fold(value);
+  if (/forg|forj/.test(v)) return 'forged_carbon';
+  if (/twill|stripe|carbon|raya/.test(v)) return 'carbon_stripes';
+  return fallback;
+}
+
 interface TagFaceFallback {
-  /** Used for the name line when the product has no `tag_design` (product or collection name). */
+  /** Product / collection / design name: picks the design when the payload names no preset. */
   name?: string | null;
   discipline?: string | null;
 }
 
 /**
- * Maps a raw/parsed `tag_design` to the props TagRender needs. Without a
- * design (older backend) the tag still renders: black-and-gold front with
- * the product name, the deck's back phrase and the bundled monogram.
+ * Maps a raw/parsed `tag_design` to the props TagRender needs. Tolerates
+ * both payloads: the redesign's preset fields, and the older destination
+ * contract (drawn as one of the four designs). Without any design the tag
+ * still renders — the design is picked from the product name.
  */
 export function tagFaceFrom(design: unknown, fallback: TagFaceFallback = {}): TagFace {
   // Parsing is idempotent, so an already-parsed design goes through the same path.
   const parsed = parseTagDesign(design);
-  const name = parsed?.name_line ?? fallback.name?.trim() ?? '';
+  const preset = resolvePreset(parsed, [parsed?.name_line, fallback.name]);
+  const hasPreset = presetIdFrom(parsed?.preset) !== null;
   const discipline = parsed ? parsed.discipline_line : (fallback.discipline?.trim() ?? null);
+
+  let phrase: string | null = preset.phrase;
+  if (parsed && parsed.phrase !== undefined) phrase = parsed.phrase;
+
+  const colors: TagPalette = {
+    ...preset.colors,
+    base: parsed?.base_color ? [parsed.base_color, preset.colors.base[1]] : preset.colors.base,
+    band: parsed?.band_color ?? preset.colors.band,
+  };
+
+  // An explicit preset keeps the server's own name/accent; an old destination
+  // design is drawn as one of the new designs, so it takes that design's name.
+  const name = hasPreset ? (parsed?.name_line ?? preset.name) : preset.name;
+
   return {
-    artUrl: parsed?.front_art_url ?? null,
-    accent: parsed?.accent ?? palette.gold,
-    nameLine: upper(name || 'FINISHER LEGACY'),
+    preset: preset.id,
+    designName: preset.name,
+    phrase: phrase ? upper(phrase) : null,
+    metal: metalFrom(parsed?.frame_metal, preset.metal),
+    pattern: patternFrom(parsed?.pattern, preset.pattern),
+    colors,
+    accent: hasPreset && parsed?.accent ? parsed.accent : preset.accent,
+    nameLine: upper(name),
     disciplineLine: discipline ? upper(discipline) : null,
     backLine: upper(parsed?.back_line ?? DEFAULT_BACK_LINE),
     monogramUrl: parsed?.monogram_url ?? null,
+    renderUrl: parsed?.render_url ?? null,
   };
+}
+
+/** The face of one design (onboarding, activation, empty states). */
+export function presetFace(id: TagPresetId, options: { phrase?: boolean } = {}): TagFace {
+  return tagFaceFrom({ preset: id, ...(options.phrase === false ? { phrase: null } : {}) });
 }
 
 /** A Finisher Legacy Tag product: typed `legacy_tag`, or anything the server gave a tag design. */
@@ -56,22 +224,28 @@ export function isTagProduct(product: { type?: string | null; tag_design?: unkno
 }
 
 /**
- * Splits the back phrase into two balanced lines ("TU HISTORIA" /
- * "SIGUE VIVA") the way the deck sets it.
+ * Splits a phrase into balanced lines the way the tag sets it
+ * ("REMEMBER WHY" / "YOU STARTED."); long phrases get more lines.
  */
-export function balanceLines(text: string): string[] {
+export function balanceLines(text: string, maxChars = 14): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length < 3) return [words.join(' ')];
-  let best = 1;
-  let bestDiff = Infinity;
-  for (let i = 1; i < words.length; i += 1) {
-    const diff = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      best = i;
+  const total = words.join(' ').length;
+  const count = Math.min(words.length, Math.max(2, Math.ceil(total / maxChars)));
+  const target = total / count;
+  const lines: string[] = [];
+  let current: string[] = [];
+  for (const word of words) {
+    const next = [...current, word].join(' ');
+    if (current.length && next.length > target + 2 && count - lines.length > 1) {
+      lines.push(current.join(' '));
+      current = [word];
+    } else {
+      current.push(word);
     }
   }
-  return [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+  if (current.length) lines.push(current.join(' '));
+  return lines;
 }
 
 /** `#RGB`/`#RRGGBB` + alpha (0–1) → `#RRGGBBAA`; invalid input falls back to Oro Legacy. */

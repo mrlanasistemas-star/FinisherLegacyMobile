@@ -137,7 +137,7 @@ export default function ProductDetailScreen() {
       <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
         <Animated.View style={[{ overflow: 'hidden' }, reduceMotion ? null : parallax]}>
           {isTag ? (
-            <TagHero face={face} accent={design?.accent ?? null} topInset={topInset} height={heroHeight} />
+            <TagHero face={face} accent={face.accent} topInset={topInset} height={heroHeight} />
           ) : (
             <ProductGallery items={gallery} productName={product.name} width={width} height={heroHeight} webUrl={webUrl} />
           )}

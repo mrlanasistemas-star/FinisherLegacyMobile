@@ -6,19 +6,22 @@ import Animated, {
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withRepeat,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Defs, Image as SvgImage, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import type { Tilt } from './hero-motion';
 
-import { colors, palette } from '@/theme/tokens';
+import { TagRender } from '@/components/tag/TagRender';
+import { presetFace } from '@/features/commerce/tag-design';
+import { colors } from '@/theme/tokens';
 
-const MONOGRAM = require('@/assets/images/brand/fl-monograma.png');
 const CYCLE = 4200;
+/** The hero piece: Grafito Oro, the design closest to the app's gold. */
+const HERO_FACE = presetFace('grafito-oro');
 
 interface TagSceneProps {
   size: number;
@@ -27,10 +30,10 @@ interface TagSceneProps {
 }
 
 /**
- * "Acércalo": the Finisher Legacy Tag drawn in SVG (≈1:2 vertical card,
- * horizontal slot near the top, black silicone loop, Blanco Hueso face, gold
- * hairline border, official monogram) floating with 3D tilt from the device
- * sensor. A minimal phone slides in; when it's close, NFC ripples expand from
+ * "Acércalo": the Finisher Legacy Tag (chamfered ≈1:2 PVC card, polished
+ * metal rim, carbon print, flat woven strap — TagRender) floating with 3D
+ * tilt from the device sensor, a light sweep across the rim and a soft
+ * floor shadow that breathes with the float. A minimal phone slides in; when it's close, NFC ripples expand from
  * the tag and the phone screen lights up. One master timeline on the UI
  * thread drives everything; static composition when inactive.
  */
@@ -55,9 +58,8 @@ export function TagScene({ size, active, tilt }: TagSceneProps) {
     };
   }, [active, t, float]);
 
-  const tagW = size * 0.34;
-  const tagH = tagW * 2;
-  const loopH = tagW * 0.55;
+  const tagW = size * 0.3;
+  const tagTotalH = tagW * 2.34;
   const phoneW = size * 0.3;
   const phoneH = phoneW * 2.05;
 
@@ -69,6 +71,13 @@ export function TagScene({ size, active, tilt }: TagSceneProps) {
       { rotateY: `${tilt.ry.value - 8}deg` },
       { rotateZ: '-6deg' },
     ],
+  }));
+
+  // The rim catches the light as the phone arrives, and follows the tilt.
+  const sheen = useDerivedValue(() => interpolate(t.value, [0.18, 0.46], [-1.8, 1.8], Extrapolation.CLAMP) + tilt.ry.value / 14);
+  const floorStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(float.value, [0, 1], [0.26, 0.16]),
+    transform: [{ scaleX: interpolate(float.value, [0, 1], [0.86, 1]) }],
   }));
 
   // Phone: in (0–0.25), hold near the tag (0.25–0.7), out (0.7–0.9).
@@ -89,8 +98,17 @@ export function TagScene({ size, active, tilt }: TagSceneProps) {
         <Ripple key={i} t={t} index={i} diameter={tagW * 1.6} />
       ))}
 
-      <Animated.View style={[{ width: tagW, height: tagH + loopH, marginRight: size * 0.12 }, tagStyle]}>
-        <TagArt width={tagW} height={tagH} loopH={loopH} />
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          { position: 'absolute', top: size / 2 + tagTotalH / 2 + 2, left: size / 2 - size * 0.06 - tagW * 0.45, width: tagW * 0.9, height: tagW * 0.12, borderRadius: tagW, backgroundColor: '#2B2418' },
+          floorStyle,
+        ]}
+      />
+      <Animated.View style={[{ width: tagW, height: tagTotalH, marginRight: size * 0.12 }, tagStyle]}>
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <TagRender face={HERO_FACE} width={tagW} sheen={sheen} />
+        </View>
       </Animated.View>
 
       <Animated.View
@@ -137,50 +155,5 @@ function Ripple({ t, index, diameter }: { t: SharedValue<number>; index: number;
       pointerEvents="none"
       style={[{ position: 'absolute', width: diameter, height: diameter, borderRadius: diameter / 2, borderWidth: 1.5, borderColor: colors.gold }, style]}
     />
-  );
-}
-
-/** The tag itself — pure SVG, matches the real product silhouette. */
-function TagArt({ width, height, loopH }: { width: number; height: number; loopH: number }) {
-  const r = width * 0.16;
-  const slotW = width * 0.46;
-  const slotH = width * 0.09;
-  const slotY = loopH + height * 0.08;
-  const markW = width * 0.62;
-  const markH = markW / (1024 / 462);
-  const total = height + loopH;
-  return (
-    <Svg width={width} height={total}>
-      <Defs>
-        <LinearGradient id="tag-face" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" />
-          <Stop offset="1" stopColor={palette.bone} />
-        </LinearGradient>
-        <LinearGradient id="tag-edge" x1="0" y1="0" x2="1" y2="1">
-          <Stop offset="0" stopColor={palette.goldLight} />
-          <Stop offset="0.5" stopColor={palette.gold} />
-          <Stop offset="1" stopColor={palette.goldDeep} />
-        </LinearGradient>
-        <LinearGradient id="tag-loop" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor="#2A2A2E" />
-          <Stop offset="0.5" stopColor={palette.carbon} />
-          <Stop offset="1" stopColor="#2A2A2E" />
-        </LinearGradient>
-      </Defs>
-      {/* Silicone loop: rises from behind the face and threads the slot. */}
-      <Path
-        d={`M ${width / 2 - slotW * 0.32} ${slotY + slotH / 2} C ${width / 2 - slotW * 0.5} ${loopH * 0.1}, ${width / 2 + slotW * 0.5} ${loopH * 0.1}, ${width / 2 + slotW * 0.32} ${slotY + slotH / 2}`}
-        stroke="url(#tag-loop)"
-        strokeWidth={width * 0.07}
-        strokeLinecap="round"
-        fill="none"
-      />
-      {/* Face with gold hairline border. */}
-      <Rect x={1} y={loopH + 1} width={width - 2} height={height - 2} rx={r} fill="url(#tag-face)" stroke="url(#tag-edge)" strokeWidth={1.5} />
-      <Rect x={width * 0.07} y={loopH + width * 0.07} width={width * 0.86} height={height - width * 0.14} rx={r * 0.7} fill="none" stroke={palette.gold} strokeOpacity={0.35} strokeWidth={0.75} />
-      {/* Slot. */}
-      <Rect x={(width - slotW) / 2} y={slotY} width={slotW} height={slotH} rx={slotH / 2} fill={palette.carbon} />
-      <SvgImage href={MONOGRAM} x={(width - markW) / 2} y={loopH + height * 0.55 - markH / 2} width={markW} height={markH} preserveAspectRatio="xMidYMid meet" />
-    </Svg>
   );
 }

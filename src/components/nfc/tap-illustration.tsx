@@ -13,8 +13,12 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import { Image } from 'expo-image';
+import { TagRender } from '@/components/tag/TagRender';
+import { presetFace } from '@/features/commerce/tag-design';
 import { colors, springs } from '@/theme/tokens';
+
+/** The piece shown in the activation flow: the "TAP NFC" variant. */
+const TAP_FACE = presetFace('carbono-forjado', { phrase: false });
 
 export type TapPhase = 'idle' | 'searching' | 'working' | 'done' | 'error';
 
@@ -44,8 +48,10 @@ export function TapIllustration({ phase, platform, size: maxSize = 220 }: TapIll
   const phoneW = size * 0.46;
   const phoneH = phoneW * 2.02;
   const antennaY = platform === 'ios' ? phoneH * 0.16 : phoneH * 0.42;
-  const tagW = phoneW * 0.78;
-  const tagH = tagW * 0.64;
+  // Vertical tag (body ≈1:2 + strap), its body centred on the antenna.
+  const tagW = phoneW * 0.42;
+  const tagH = tagW * 2.34;
+  const tagBodyCenter = tagW * (0.34 + 1);
 
   useEffect(() => {
     const rings = [r0, r1, r2];
@@ -105,14 +111,12 @@ export function TapIllustration({ phase, platform, size: maxSize = 220 }: TapIll
           {
             width: tagW,
             height: tagH,
-            borderRadius: tagH * 0.18,
-            top: (size * 1.12 - phoneH) / 2 + antennaY - tagH / 2,
+            top: (size * 1.12 - phoneH) / 2 + antennaY - tagBodyCenter,
           },
           tagStyle,
         ]}>
-        <View style={styles.tagInner}>
-          <View style={[styles.tagSlot, { width: tagW * 0.34, height: Math.max(4, tagH * 0.07) }]} />
-          <Image source={require('@/assets/images/brand/fl-monograma.png')} style={{ width: tagW * 0.5, height: (tagW * 0.5) / (1024 / 462) }} contentFit="contain" />
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <TagRender face={TAP_FACE} width={tagW} />
         </View>
       </Animated.View>
     </View>
@@ -142,17 +146,5 @@ const styles = StyleSheet.create({
   },
   island: { height: 10, backgroundColor: colors.black },
   screenGlow: { position: 'absolute', top: 6, left: 6, right: 6, bottom: 6, backgroundColor: colors.goldWash },
-  tag: {
-    position: 'absolute',
-    backgroundColor: colors.background,
-    borderWidth: 1.5,
-    borderColor: colors.gold,
-    shadowColor: '#2B2418',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    elevation: 3,
-  },
-  tagInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
-  tagSlot: { borderRadius: 3, backgroundColor: colors.black },
+  tag: { position: 'absolute' },
 });

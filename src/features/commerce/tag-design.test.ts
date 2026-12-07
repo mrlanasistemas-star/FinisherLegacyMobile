@@ -1,9 +1,10 @@
 import { tagGeometry, TAG_WIDTHS } from '@/components/tag/tag-geometry';
 import { palette } from '@/theme/tokens';
 
-import { DEFAULT_BACK_LINE, balanceLines, isTagProduct, tagFaceFrom, withAlpha } from './tag-design';
+import { DEFAULT_BACK_LINE, DEFAULT_PRESET, TAG_PRESETS, balanceLines, isTagProduct, presetFace, presetIdFrom, tagFaceFrom, withAlpha } from './tag-design';
 
-const design = {
+/** Older destination contract (Veracruz…), still sent by servers before the redesign. */
+const legacyDesign = {
   front_art_url: 'https://finisherlegacy.com/storage/veracruz.webp',
   accent: '#1F6F78',
   name_line: 'Veracruz',
@@ -12,45 +13,94 @@ const design = {
   monogram_url: 'https://finisherlegacy.com/images/brand/logo/fl-monograma.png',
 };
 
-describe('tagFaceFrom (TagRender props)', () => {
-  it('maps a tag_design to the drawn faces', () => {
-    expect(tagFaceFrom(design)).toEqual({
-      artUrl: design.front_art_url,
-      accent: '#1F6F78',
-      nameLine: 'VERACRUZ',
-      disciplineLine: 'TRIATLÓN 2026',
-      backLine: 'TU HISTORIA SIGUE VIVA',
-      monogramUrl: design.monogram_url,
-    });
-  });
-
-  it('falls back to a black-and-gold front with the product name when there is no design', () => {
-    expect(tagFaceFrom(undefined, { name: 'Finisher Legacy Tag Cozumel' })).toEqual({
-      artUrl: null,
-      accent: palette.gold,
-      nameLine: 'FINISHER LEGACY TAG COZUMEL',
-      disciplineLine: null,
+describe('tagFaceFrom — redesigned payload', () => {
+  it('draws the named preset with its own phrase, metal and pattern', () => {
+    const face = tagFaceFrom({ preset: 'grafito-oro', name_line: 'Grafito Oro' });
+    expect(face).toMatchObject({
+      preset: 'grafito-oro',
+      designName: 'Grafito Oro',
+      phrase: 'FINISH WHAT YOU STARTED.',
+      metal: 'gold',
+      pattern: 'carbon_stripes',
+      nameLine: 'GRAFITO ORO',
       backLine: DEFAULT_BACK_LINE,
       monogramUrl: null,
+      renderUrl: null,
     });
   });
 
-  it('treats an invalid design as absent and an invalid accent as gold', () => {
-    expect(tagFaceFrom({ name_line: '' }, { name: 'Tag' }).nameLine).toBe('TAG');
-    expect(tagFaceFrom({ ...design, accent: 'blue' }).accent).toBe(palette.gold);
-    expect(tagFaceFrom(null).nameLine).toBe('FINISHER LEGACY');
+  it('reads the web contract (metal rose/champagne/silver, pattern twill/forged)', () => {
+    expect(tagFaceFrom({ preset: 'carmesi', frame_metal: 'rose', pattern: 'twill' })).toMatchObject({ metal: 'rose_gold', pattern: 'carbon_stripes' });
+    expect(tagFaceFrom({ tag_preset: 'grafito-oro', metal: 'champagne' }).metal).toBe('gold');
+    expect(tagFaceFrom({ preset: 'carbono-forjado', pattern: 'forged' })).toMatchObject({ metal: 'silver', pattern: 'forged_carbon' });
   });
 
-  it('keeps the design discipline line over the fallback, even when null', () => {
-    expect(tagFaceFrom({ ...design, discipline_line: null }, { discipline: 'Running' }).disciplineLine).toBeNull();
-    expect(tagFaceFrom(undefined, { name: 'X', discipline: 'Running' }).disciplineLine).toBe('RUNNING');
+  it('accepts aliases and overrides (frame, phrase, render)', () => {
+    const face = tagFaceFrom({
+      design_key: 'Carbono_Forjado',
+      frame_metal: 'silver',
+      phrase: 'Every mile has a story.',
+      render_3d_url: 'https://finisherlegacy.com/images/collections/tag-art-v2/carbono-forjado.webp',
+      accent: '#9EA2AA',
+    });
+    expect(face.preset).toBe('carbono-forjado');
+    expect(face.metal).toBe('silver');
+    expect(face.pattern).toBe('forged_carbon');
+    expect(face.phrase).toBe('EVERY MILE HAS A STORY.');
+    expect(face.renderUrl).toContain('tag-art-v2');
+    expect(face.accent).toBe('#9EA2AA');
+  });
+
+  it('an explicit empty phrase (or show_phrase false) is the "TAP NFC" variant', () => {
+    expect(tagFaceFrom({ preset: 'rose', phrase: null }).phrase).toBeNull();
+    expect(tagFaceFrom({ preset: 'rose', phrase: '  ' }).phrase).toBeNull();
+    expect(tagFaceFrom({ preset: 'rose', show_phrase: false }).phrase).toBeNull();
+    expect(presetFace('carmesi', { phrase: false }).phrase).toBeNull();
+    expect(presetFace('carmesi').phrase).toBe('REMEMBER WHY YOU STARTED.');
+  });
+});
+
+describe('tagFaceFrom — older payloads', () => {
+  it('draws an old destination design as the default design (Grafito Oro, like the web)', () => {
+    const face = tagFaceFrom(legacyDesign);
+    expect(face.preset).toBe(DEFAULT_PRESET);
+    expect(face.nameLine).toBe('GRAFITO ORO');
+    expect(face.accent).toBe(TAG_PRESETS['grafito-oro'].accent);
+    expect(face.disciplineLine).toBe('TRIATLÓN 2026');
+    expect(face.monogramUrl).toBe(legacyDesign.monogram_url);
+  });
+
+  it('picks the design from the product/design name when there is no tag_design', () => {
+    expect(tagFaceFrom(undefined, { name: 'Finisher Legacy Tag Carmesí' }).preset).toBe('carmesi');
+    expect(tagFaceFrom(null, { name: 'Rosé' }).preset).toBe('rose');
+    const face = tagFaceFrom(undefined, { name: 'Finisher Legacy Tag Cozumel', discipline: 'Running' });
+    expect(face.backLine).toBe(DEFAULT_BACK_LINE);
+    expect(face.disciplineLine).toBe('RUNNING');
+    expect(face.phrase).toBe(TAG_PRESETS[face.preset].phrase);
+  });
+
+  it('treats an invalid design as absent', () => {
+    expect(tagFaceFrom({ name_line: '' }, { name: 'Grafito' }).preset).toBe('grafito-oro');
+    expect(tagFaceFrom({ ...legacyDesign, discipline_line: null }, { discipline: 'Running' }).disciplineLine).toBeNull();
+  });
+});
+
+describe('presetIdFrom', () => {
+  it('reads any spelling of the four designs', () => {
+    expect(presetIdFrom('Carmesí')).toBe('carmesi');
+    expect(presetIdFrom('ROSÉ')).toBe('rose');
+    expect(presetIdFrom('grafito_oro')).toBe('grafito-oro');
+    expect(presetIdFrom('forged-carbon')).toBe('carbono-forjado');
+    expect(presetIdFrom('Veracruz')).toBeNull();
+    expect(presetIdFrom(null)).toBeNull();
   });
 });
 
 describe('isTagProduct', () => {
   it('detects tags by type or by a valid tag_design', () => {
     expect(isTagProduct({ type: 'legacy_tag' })).toBe(true);
-    expect(isTagProduct({ type: 'apparel', tag_design: design })).toBe(true);
+    expect(isTagProduct({ type: 'apparel', tag_design: legacyDesign })).toBe(true);
+    expect(isTagProduct({ type: 'apparel', tag_design: { preset: 'rose' } })).toBe(true);
     expect(isTagProduct({ type: 'apparel', tag_design: null })).toBe(false);
     expect(isTagProduct({ type: 'equipment' })).toBe(false);
     expect(isTagProduct(undefined)).toBe(false);
@@ -58,8 +108,10 @@ describe('isTagProduct', () => {
 });
 
 describe('tag helpers', () => {
-  it('balances the back phrase on two lines like the deck', () => {
+  it('balances phrases like the printed piece', () => {
     expect(balanceLines('TU HISTORIA SIGUE VIVA')).toEqual(['TU HISTORIA', 'SIGUE VIVA']);
+    expect(balanceLines('REMEMBER WHY YOU STARTED.')).toEqual(['REMEMBER WHY', 'YOU STARTED.']);
+    expect(balanceLines('WHAT WE DO IN LIFE ECHOES IN ETERNITY.', 10)).toEqual(['WHAT WE DO', 'IN LIFE', 'ECHOES IN', 'ETERNITY.']);
     expect(balanceLines('FINISHER')).toEqual(['FINISHER']);
   });
 
@@ -69,12 +121,14 @@ describe('tag helpers', () => {
     expect(withAlpha('nope', 0)).toBe(`${palette.gold.toUpperCase()}00`);
   });
 
-  it('keeps the ≈1:2 body proportion at every size', () => {
+  it('keeps the ≈1:2 chamfered body at every size', () => {
     for (const width of Object.values(TAG_WIDTHS)) {
       const g = tagGeometry(width);
       expect(g.bodyH / g.width).toBeCloseTo(2);
       expect(g.height).toBeCloseTo(g.loopH + g.bodyH);
       expect(g.slot.width).toBeLessThan(g.width);
+      expect(g.strap.width).toBeLessThan(g.slot.width);
+      expect(g.chamfer).toBeLessThan(g.width / 4);
     }
     expect(TAG_WIDTHS.sm).toBeLessThan(TAG_WIDTHS.lg);
   });

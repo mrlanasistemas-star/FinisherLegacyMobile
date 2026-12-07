@@ -57,8 +57,8 @@ export default function CollectionScreen() {
   const selected = designs.find((d) => d.slug === designSlug) ?? designs[0] ?? null;
   const design = selected?.design ?? collection?.tag_design ?? null;
   const face = useMemo(
-    () => tagFaceFrom(design, { name: collection?.destination ?? collection?.name, discipline: collection?.discipline }),
-    [design, collection?.destination, collection?.name, collection?.discipline],
+    () => tagFaceFrom(design, { name: selected?.name ?? collection?.name, discipline: collection?.discipline }),
+    [design, selected?.name, collection?.name, collection?.discipline],
   );
 
   if (isPending) {
@@ -98,7 +98,7 @@ export default function CollectionScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.xl }}
         refreshControl={<BrandRefreshControl refreshing={isRefetching} onRefresh={refetch} progressViewOffset={insets.top + NAV_HEIGHT} />}>
         <Animated.View style={[{ overflow: 'hidden' }, reduceMotion ? null : parallax]}>
-          <TagHero face={face} accent={design?.accent ?? null} topInset={insets.top + NAV_HEIGHT} height={heroHeight} />
+          <TagHero face={face} accent={face.accent} topInset={insets.top + NAV_HEIGHT} height={heroHeight} />
         </Animated.View>
 
         <Animated.View

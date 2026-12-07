@@ -1,17 +1,25 @@
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { memo } from 'react';
 import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, Defs, Path, RadialGradient, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
+import type { SharedValue } from 'react-native-reanimated';
+import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Pattern, Rect, Stop } from 'react-native-svg';
 
-import { balanceLines, type TagFace } from '@/features/commerce/tag-design';
-import { fontFamily, palette } from '@/theme/tokens';
-
-import { MONOGRAM_RATIO, TAG_WIDTHS, tagGeometry, type TagGeometry, type TagSide, type TagSize } from './tag-geometry';
+import { METAL_STOPS, balanceLines, type TagFace } from '@/features/commerce/tag-design';
 import { useI18n } from '@/i18n';
+import { fontFamily } from '@/theme/tokens';
+
+import { BODY, CHAMFER, DEPTH, INNER_PATH, LOOP, OUTER_PATH, PAD, SLOT, SLOT_PATH, STRAP_W, VIEW_W } from './tag-art';
+import { MONOGRAM_RATIO, TAG_WIDTHS, octagonPath, tagGeometry, type TagGeometry, type TagSide, type TagSize } from './tag-geometry';
+import { TagSheen } from './TagSheen';
 
 const MONOGRAM = require('@/assets/images/brand/fl-monograma.png');
 export { TAG_WIDTHS, tagGeometry, type TagSide, type TagSize } from './tag-geometry';
+
+const W = VIEW_W;
+
+/** Phrase ink: warm metallic gold, as printed on the four designs. */
+const INK = '#E8C597';
+const INK_SOFT = '#D9B486';
 
 interface TagRenderProps {
   face: TagFace;
@@ -19,22 +27,26 @@ interface TagRenderProps {
   size?: TagSize;
   /** Explicit body width; overrides `size`. */
   width?: number;
-  /** Soft drop shadow under the body (off for flat thumbnails). */
+  /** Contact shadow under the body (off for flat thumbnails). */
   shadow?: boolean;
+  /** Specular sweep position (−1…1) driven on the UI thread; omit for a static tag. */
+  sheen?: SharedValue<number>;
   style?: StyleProp<ViewStyle>;
 }
 
 /**
- * The Finisher Legacy Tag, drawn: rounded ≈1:2 body, horizontal slot near
- * the top threaded by a black silicone loop, and
- * - front: full-bleed destination art (expo-image, crossfades when the art
- *   changes) under a dark header with the official FL monogram, a thin gold
- *   rule, the name in spaced caps and the discipline line. Without art the
- *   front is black and gold;
- * - back: black with the phrase ("TU HISTORIA SIGUE VIVA") and the NFC mark.
- * No QR anywhere — the tag opens your memory by NFC.
+ * The Finisher Legacy Tag, drawn (2026-12 piece): ≈1:2 rigid PVC card with
+ * chamfered corners and a thin polished metal rim (rose gold, or silver on
+ * Carbono Forjado), a carbon print with the design's bands, a horizontal
+ * slot threaded by a flat black woven strap, and
+ * - front: metallic FL monogram, the gold condensed italic phrase,
+ *   "FINISHER LEGACY" and the NFC wave — or, without a phrase, the
+ *   "TAP NFC" variant;
+ * - back: the same print, monogram, the back phrase and the NFC mark.
+ * One static SVG per face (no per-frame work); the optional sheen overlay
+ * is the only animated layer. No QR anywhere — the tag opens by NFC.
  */
-export const TagRender = memo(function TagRender({ face, side = 'front', size = 'md', width, shadow = true, style }: TagRenderProps) {
+export const TagRender = memo(function TagRender({ face, side = 'front', size = 'md', width, shadow = true, sheen, style }: TagRenderProps) {
   const { t } = useI18n();
   const g = tagGeometry(width ?? TAG_WIDTHS[size]);
   const label =
@@ -46,117 +58,207 @@ export const TagRender = memo(function TagRender({ face, side = 'front', size = 
 
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={[{ width: g.width, height: g.height }, style]}>
-      <Loop g={g} />
-      <View
-        style={[
-          { position: 'absolute', top: g.loopH, left: 0, width: g.width, height: g.bodyH, borderRadius: g.radius, borderCurve: 'continuous', backgroundColor: palette.carbon },
-          shadow
-            ? { shadowColor: '#1A140B', shadowOffset: { width: 0, height: 4 * g.u }, shadowOpacity: 0.28, shadowRadius: 8 * g.u, elevation: g.width > 60 ? 3 : 1 }
-            : null,
-        ]}>
-        <View style={{ flex: 1, borderRadius: g.radius, borderCurve: 'continuous', overflow: 'hidden' }}>
-          {side === 'front' ? <Front face={face} g={g} /> : <Back face={face} g={g} />}
-          <Slot g={g} />
-          <Finish g={g} />
-        </View>
+      <TagBody face={face} g={g} shadow={shadow} />
+      <View pointerEvents="none" style={{ position: 'absolute', top: g.loopH, left: 0, width: g.width, height: g.bodyH }}>
+        {side === 'front' ? <FrontInk face={face} g={g} /> : <BackInk face={face} g={g} />}
       </View>
+      {sheen ? <TagSheen progress={sheen} g={g} metal={face.metal} /> : null}
     </View>
   );
 });
 
-type Geometry = TagGeometry;
-
-/** Black silicone loop: an inverted U that dives into the slot (drawn behind the body). */
-function Loop({ g }: { g: Geometry }) {
-  const { u, strap } = g;
-  const bottom = g.loopH + g.slot.top + g.slot.height / 2;
-  const r = (strap.right - strap.left) / 2;
-  const top = 5 * u;
-  const d = `M ${strap.left} ${bottom} L ${strap.left} ${top + r} A ${r} ${r} 0 0 1 ${strap.right} ${top + r} L ${strap.right} ${bottom}`;
+/** Strap, metal rim, print, slot and gloss — static SVG in drawing units. */
+const TagBody = memo(function TagBody({ face, g, shadow }: { face: TagFace; g: TagGeometry; shadow: boolean }) {
+  const metal = METAL_STOPS[face.metal];
+  const id = `${face.preset}-${face.metal}`;
+  const detailed = g.width >= 48;
   return (
-    <Svg width={g.width} height={bottom + 1} style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
+    <Svg width={g.width} height={g.height + PAD * g.u} viewBox={`0 0 ${W} ${LOOP + BODY + PAD}`} style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
       <Defs>
-        <SvgLinearGradient id="fl-loop" x1="0" y1="0" x2="1" y2="0">
-          <Stop offset="0" stopColor="#2C2C30" />
-          <Stop offset="0.5" stopColor="#0B0B0C" />
-          <Stop offset="1" stopColor="#26262A" />
-        </SvgLinearGradient>
+        <LinearGradient id={`fl-metal-${face.metal}`} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={metal[0]} />
+          <Stop offset="0.35" stopColor={metal[1]} />
+          <Stop offset="0.6" stopColor={metal[2]} />
+          <Stop offset="1" stopColor={metal[3]} />
+        </LinearGradient>
+        <LinearGradient id={`fl-print-${id}`} x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor={face.colors.base[0]} />
+          <Stop offset="1" stopColor={face.colors.base[1]} />
+        </LinearGradient>
+        <LinearGradient id={`fl-band-${id}`} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={face.colors.band} />
+          <Stop offset="0.6" stopColor={face.colors.bandLight} />
+          <Stop offset="1" stopColor={face.colors.band} />
+        </LinearGradient>
+        <LinearGradient id="fl-strap" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#050506" />
+          <Stop offset="0.18" stopColor="#1D1D20" />
+          <Stop offset="0.5" stopColor="#141416" />
+          <Stop offset="0.82" stopColor="#1D1D20" />
+          <Stop offset="1" stopColor="#050506" />
+        </LinearGradient>
+        <LinearGradient id="fl-gloss" x1="0" y1="0" x2="1" y2="1">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.16} />
+          <Stop offset="0.38" stopColor="#FFFFFF" stopOpacity={0} />
+          <Stop offset="0.8" stopColor="#FFFFFF" stopOpacity={0} />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.06} />
+        </LinearGradient>
+        {detailed ? (
+          <Pattern id={`fl-weave-${id}`} patternUnits="userSpaceOnUse" width={3.4} height={3.4} patternTransform="rotate(-38)">
+            <Rect x={0} y={0} width={1.5} height={3.4} fill={face.colors.weave} fillOpacity={0.55} />
+          </Pattern>
+        ) : null}
+        {detailed ? (
+          <Pattern id="fl-webbing" patternUnits="userSpaceOnUse" width={2} height={1.6}>
+            <Rect x={0} y={0} width={2} height={0.55} fill="#FFFFFF" fillOpacity={0.07} />
+          </Pattern>
+        ) : null}
+        <ClipPath id="fl-inner">
+          <Path d={INNER_PATH} />
+        </ClipPath>
       </Defs>
-      <Path d={d} stroke="url(#fl-loop)" strokeWidth={strap.width} strokeLinecap="round" fill="none" />
-      {/* Satin highlight along the silicone. */}
-      <Path d={d} stroke="rgba(255,255,255,0.10)" strokeWidth={Math.max(0.5, strap.width * 0.18)} strokeLinecap="round" fill="none" transform={`translate(${-strap.width * 0.18} 0)`} />
+
+      {/* Contact shadow + PVC edge: the piece has thickness. */}
+      {shadow ? (
+        <>
+          <Path d={octagonPath(3, LOOP + 5, W - 6, BODY, CHAMFER)} fill="#000000" fillOpacity={0.1} />
+          <Path d={octagonPath(1.5, LOOP + 3.5, W - 3, BODY, CHAMFER)} fill="#000000" fillOpacity={0.12} />
+        </>
+      ) : null}
+      <Path d={octagonPath(0.4, LOOP + DEPTH, W - 0.8, BODY, CHAMFER)} fill={metal[3]} />
+
+      {/* Polished metal rim. */}
+      <Path d={OUTER_PATH} fill={`url(#fl-metal-${face.metal})`} />
+
+      {/* Print. */}
+      <Path d={INNER_PATH} fill={`url(#fl-print-${id})`} />
+      <G clipPath="url(#fl-inner)">
+        {face.pattern === 'forged_carbon' ? (
+          <ForgedCarbon />
+        ) : detailed ? (
+          <Rect x={0} y={LOOP} width={W} height={BODY} fill={`url(#fl-weave-${id})`} />
+        ) : null}
+        <Bands face={face} id={id} />
+        <Rect x={0} y={LOOP} width={W} height={BODY} fill="url(#fl-gloss)" />
+      </G>
+      {/* Inner bevel + rim highlight. */}
+      <Path d={INNER_PATH} fill="none" stroke="#000000" strokeOpacity={0.55} strokeWidth={0.7} />
+      <Path d={OUTER_PATH} fill="none" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={0.5} />
+
+      {/* Slot: dark opening with a polished lip. */}
+      <Path d={SLOT_PATH} fill="#050505" stroke={metal[0]} strokeWidth={0.6} />
+
+      {/* Flat woven strap: rises from behind, folds over the top edge into the slot. */}
+      <Strap detailed={detailed} />
     </Svg>
   );
-}
+});
 
-/** The slot cut through the body, with the strap's fold showing through it. */
-function Slot({ g }: { g: Geometry }) {
-  const { slot, strap, u } = g;
-  const left = (g.width - slot.width) / 2;
-  return (
-    <View pointerEvents="none" style={{ position: 'absolute', top: slot.top, left, width: slot.width, height: slot.height }}>
-      <View
-        style={{
-          flex: 1,
-          borderRadius: slot.height / 2,
-          backgroundColor: '#030303',
-          borderWidth: Math.max(0.5, 0.45 * u),
-          borderColor: 'rgba(255,255,255,0.16)',
-        }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: slot.height * 0.18,
-          bottom: slot.height * 0.18,
-          left: strap.left - strap.width / 2 - left,
-          width: strap.right - strap.left + strap.width,
-          borderRadius: slot.height / 2,
-          backgroundColor: '#1C1C1F',
-        }}
-      />
-    </View>
-  );
-}
-
-/** Edge bevel + a soft diagonal sheen so the tag reads as a physical object. */
-function Finish({ g }: { g: Geometry }) {
+function Strap({ detailed }: { detailed: boolean }) {
+  const x = (W - STRAP_W) / 2;
+  const end = SLOT.y + SLOT.h * 0.62;
+  const d = `M ${x} ${end} L ${x} 7 Q ${x} 1 ${x + 6} 1 L ${x + STRAP_W - 6} 1 Q ${x + STRAP_W} 1 ${x + STRAP_W} 7 L ${x + STRAP_W} ${end} Z`;
   return (
     <>
-      <LinearGradient
-        pointerEvents="none"
-        colors={['rgba(255,255,255,0.12)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0)', 'rgba(255,255,255,0.05)']}
-        locations={[0, 0.32, 0.7, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-      />
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          borderRadius: g.radius,
-          borderCurve: 'continuous',
-          borderWidth: Math.max(0.5, 0.5 * g.u),
-          borderColor: 'rgba(255,255,255,0.14)',
-        }}
-      />
+      <Path d={d} fill="url(#fl-strap)" />
+      {detailed ? <Path d={d} fill="url(#fl-webbing)" /> : null}
+      {/* Selvedge stitch lines, the fold over the top edge and the shade where it enters the slot. */}
+      <Line x1={x + 1.6} y1={6} x2={x + 1.6} y2={end - 1} stroke="#FFFFFF" strokeOpacity={0.1} strokeWidth={0.4} />
+      <Line x1={x + STRAP_W - 1.6} y1={6} x2={x + STRAP_W - 1.6} y2={end - 1} stroke="#FFFFFF" strokeOpacity={0.1} strokeWidth={0.4} />
+      <Rect x={x} y={LOOP - 1.2} width={STRAP_W} height={2.4} fill="#000000" fillOpacity={0.45} />
+      <Rect x={x} y={end - 1.4} width={STRAP_W} height={1.4} fill="#000000" fillOpacity={0.6} />
     </>
   );
 }
 
-function Monogram({ face, g, scale = 1 }: { face: TagFace; g: Geometry; scale?: number }) {
-  const width = g.monogram.width * scale;
+/** The design's printed bands, in body coordinates (clipped to the print). */
+function Bands({ face, id }: { face: TagFace; id: string }) {
+  const y = (k: number) => LOOP + BODY * k;
+  const line = METAL_STOPS[face.metal][0];
+  switch (face.preset) {
+    case 'carmesi':
+      return (
+        <>
+          <Path d={`M 0 ${y(0)} L ${W * 0.95} ${y(0)} Q ${W * 0.45} ${y(0.09)} 0 ${y(0.3)} Z`} fill={face.colors.bandLight} fillOpacity={0.32} />
+          <Path d={`M 0 ${y(0.64)} L ${W} ${y(0.46)} L ${W} ${y(0.52)} L 0 ${y(0.72)} Z`} fill={`url(#fl-band-${id})`} fillOpacity={0.55} />
+          <Path d={`M 0 ${y(0.72)} L ${W} ${y(0.52)} L ${W} ${y(1)} L 0 ${y(1)} Z`} fill="#000000" fillOpacity={0.26} />
+          <Line x1={0} y1={y(0.64)} x2={W} y2={y(0.46)} stroke={line} strokeWidth={0.9} />
+        </>
+      );
+    case 'rose':
+      return (
+        <>
+          <Path d={`M 0 ${y(0)} L ${W * 0.44} ${y(0)} L 0 ${y(0.21)} Z`} fill={`url(#fl-band-${id})`} />
+          <Path d={`M 0 ${y(0.64)} L ${W} ${y(0.47)} L ${W} ${y(0.53)} L 0 ${y(0.7)} Z`} fill={`url(#fl-band-${id})`} />
+          <Path d={`M 0 ${y(0.7)} L ${W} ${y(0.53)} L ${W} ${y(1)} L 0 ${y(1)} Z`} fill="#000000" fillOpacity={0.3} />
+          <Line x1={0} y1={y(0.715)} x2={W} y2={y(0.545)} stroke={line} strokeWidth={0.7} />
+        </>
+      );
+    case 'grafito-oro':
+      return (
+        <>
+          <Path d={`M ${W * 0.84} ${y(0.2)} L ${W} ${y(0.1)} L ${W} ${y(0.74)} L ${W * 0.78} ${y(0.92)} L ${W * 0.9} ${y(0.5)} Z`} fill={`url(#fl-band-${id})`} />
+          <Path d={`M 0 ${y(0.63)} L ${W * 0.86} ${y(0.47)} L ${W} ${y(0.47)} L ${W} ${y(1)} L 0 ${y(1)} Z`} fill="#000000" fillOpacity={0.3} />
+          <Line x1={0} y1={y(0.63)} x2={W * 0.86} y2={y(0.47)} stroke={face.colors.bandLight} strokeWidth={0.8} />
+        </>
+      );
+    case 'carbono-forjado':
+    default: {
+      const step = `M 0 ${y(0.7)} L ${W * 0.36} ${y(0.62)} L ${W * 0.46} ${y(0.56)} L ${W} ${y(0.5)}`;
+      return (
+        <>
+          <Path d={`${step} L ${W} ${y(1)} L 0 ${y(1)} Z`} fill={face.colors.band} fillOpacity={0.94} />
+          <Path d={step} fill="none" stroke={face.colors.bandLight} strokeWidth={0.9} />
+        </>
+      );
+    }
+  }
+}
+
+/** Forged-carbon flakes: a fixed, seeded scatter (same on every render). */
+const FLAKES = (() => {
+  let seed = 7;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const tones = ['#4A4A52', '#2C2C31', '#5A5A63', '#1C1C20'];
+  return Array.from({ length: 34 }, (_, i) => {
+    const cx = rand() * W;
+    const cy = LOOP + rand() * BODY * 0.72;
+    const w = 8 + rand() * 14;
+    const h = 3 + rand() * 5;
+    const a = rand() * Math.PI;
+    const dx = Math.cos(a);
+    const dy = Math.sin(a);
+    const skew = (rand() - 0.5) * 4;
+    const pts = [
+      [cx - dx * w * 0.5 - dy * h * 0.5, cy - dy * w * 0.5 + dx * h * 0.5],
+      [cx + dx * w * 0.5 - dy * h * 0.5 + skew, cy + dy * w * 0.5 + dx * h * 0.5],
+      [cx + dx * w * 0.5 + dy * h * 0.5, cy + dy * w * 0.5 - dx * h * 0.5 + skew],
+      [cx - dx * w * 0.5 + dy * h * 0.5 - skew, cy - dy * w * 0.5 - dx * h * 0.5],
+    ];
+    return { d: `M ${pts.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join(' L ')} Z`, fill: tones[i % tones.length], opacity: 0.55 + rand() * 0.4 };
+  });
+})();
+
+function ForgedCarbon() {
+  return (
+    <>
+      {FLAKES.map((flake, i) => (
+        <Path key={i} d={flake.d} fill={flake.fill} fillOpacity={flake.opacity} />
+      ))}
+    </>
+  );
+}
+
+function Monogram({ face, width, opacity = 1 }: { face: TagFace; width: number; opacity?: number }) {
   return (
     <Image
       source={face.monogramUrl ? { uri: face.monogramUrl } : MONOGRAM}
       placeholder={MONOGRAM}
       placeholderContentFit="contain"
-      style={{ width, height: width * MONOGRAM_RATIO }}
+      style={{ width, height: width * MONOGRAM_RATIO, opacity }}
       contentFit="contain"
       cachePolicy="memory-disk"
       accessible={false}
@@ -164,111 +266,106 @@ function Monogram({ face, g, scale = 1 }: { face: TagFace; g: Geometry; scale?: 
   );
 }
 
-function GoldRule({ g, width = 16 }: { g: Geometry; width?: number }) {
-  return <View style={{ width: width * g.u, height: Math.max(0.6, 0.55 * g.u), backgroundColor: palette.gold, opacity: 0.9 }} />;
+const inkShadow = (u: number) => ({
+  textShadowColor: 'rgba(0,0,0,0.65)',
+  textShadowOffset: { width: 0, height: Math.max(0.5, 0.5 * u) },
+  textShadowRadius: Math.max(0.5, 0.8 * u),
+});
+
+function SpacedCaps({ text, u, top, size = 5.2 }: { text: string; u: number; top: number; size?: number }) {
+  return (
+    <Text
+      allowFontScaling={false}
+      numberOfLines={1}
+      style={{
+        position: 'absolute',
+        top,
+        left: 4 * u,
+        right: 4 * u,
+        textAlign: 'center',
+        fontFamily: fontFamily.headingSemibold,
+        fontSize: size * u,
+        letterSpacing: 1.5 * u,
+        color: INK_SOFT,
+        includeFontPadding: false,
+        ...inkShadow(u),
+      }}>
+      {text}
+    </Text>
+  );
 }
 
-function Front({ face, g }: { face: TagFace; g: Geometry }) {
-  const { u } = g;
+function FrontInk({ face, g }: { face: TagFace; g: TagGeometry }) {
+  const { u, bodyH } = g;
+  const tiny = g.width < 60;
+  const lines = face.phrase ? balanceLines(face.phrase, face.phrase.length > 30 ? 10 : 14) : [];
+  const phraseSize = lines.length <= 2 ? 10.6 : lines.length === 3 ? 9.2 : 8.2;
   return (
     <>
-      {face.artUrl ? (
-        <Image
-          source={{ uri: face.artUrl }}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
-          contentFit="cover"
-          transition={280}
-          cachePolicy="memory-disk"
-          accessible={false}
-        />
-      ) : (
-        <FallbackFront face={face} g={g} />
-      )}
-      {face.artUrl ? (
-        <LinearGradient
-          pointerEvents="none"
-          colors={['rgba(11,11,12,0.92)', 'rgba(11,11,12,0.62)', 'rgba(11,11,12,0)']}
-          locations={[0, 0.55, 1]}
-          style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '58%' }}
-        />
-      ) : null}
-      <View style={{ position: 'absolute', top: 22 * u, left: 6 * u, right: 6 * u, alignItems: 'center' }}>
-        <Monogram face={face} g={g} />
-        <View style={{ height: 4.5 * u }} />
-        <GoldRule g={g} />
-        <View style={{ height: 4.5 * u }} />
-        <Text
-          allowFontScaling={false}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.5}
-          style={{ fontFamily: fontFamily.headingSemibold, fontSize: 9.5 * u, letterSpacing: 2.2 * u, color: palette.bone, textAlign: 'center', includeFontPadding: false }}>
-          {face.nameLine}
-        </Text>
-        {face.disciplineLine ? (
-          <Text
-            allowFontScaling={false}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.6}
-            style={{ marginTop: 2.2 * u, fontFamily: fontFamily.semibold, fontSize: 4.6 * u, letterSpacing: 1.6 * u, color: palette.goldLight, textAlign: 'center', includeFontPadding: false }}>
-            {face.disciplineLine}
-          </Text>
-        ) : null}
+      <View style={{ position: 'absolute', top: bodyH * 0.19, left: 0, right: 0, alignItems: 'center' }}>
+        <Monogram face={face} width={g.monogram.width} />
       </View>
+      {tiny ? null : face.phrase ? (
+        <>
+          <View style={{ position: 'absolute', top: bodyH * 0.33, left: 8 * u, right: 8 * u, alignItems: 'center', transform: [{ skewX: '-9deg' }] }}>
+            {lines.map((line) => (
+              <Text
+                key={line}
+                allowFontScaling={false}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+                style={{
+                  fontFamily: fontFamily.headingBlack,
+                  fontSize: phraseSize * u,
+                  lineHeight: phraseSize * 1.12 * u,
+                  letterSpacing: 0.2 * u,
+                  color: INK,
+                  textAlign: 'center',
+                  includeFontPadding: false,
+                  ...inkShadow(u),
+                }}>
+                {line}
+              </Text>
+            ))}
+          </View>
+          <View style={{ position: 'absolute', top: bodyH * 0.72, right: 12 * u }}>
+            <Monogram face={face} width={g.monogram.width * 0.62} opacity={0.12} />
+          </View>
+          <SpacedCaps text="FINISHER LEGACY" u={u} top={bodyH * 0.825} />
+          <View style={{ position: 'absolute', top: bodyH * 0.875, left: 0, right: 0, alignItems: 'center' }}>
+            <NfcMark size={11 * u} />
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={{ position: 'absolute', top: bodyH * 0.67, left: 0, right: 0, alignItems: 'center' }}>
+            <NfcMark size={12 * u} />
+          </View>
+          <SpacedCaps text="TAP NFC" u={u} top={bodyH * 0.75} size={5.6} />
+          <View style={{ position: 'absolute', top: bodyH * 0.795, alignSelf: 'center', width: 10 * u, height: Math.max(0.6, 0.5 * u), backgroundColor: INK_SOFT }} />
+        </>
+      )}
     </>
   );
 }
 
-/** No art yet: black body, accent glow from below and engraved gold rings. */
-function FallbackFront({ face, g }: { face: TagFace; g: Geometry }) {
-  const { width, bodyH } = g;
-  const cx = width / 2;
-  const cy = bodyH * 0.86;
-  return (
-    <Svg width={width} height={bodyH} style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
-      <Defs>
-        <SvgLinearGradient id="fl-fb-body" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#18181B" />
-          <Stop offset="1" stopColor={palette.carbon} />
-        </SvgLinearGradient>
-        <RadialGradient id="fl-fb-glow" cx={cx} cy={cy} rx={width * 0.9} ry={bodyH * 0.45} gradientUnits="userSpaceOnUse">
-          <Stop offset="0" stopColor={face.accent} stopOpacity={0.42} />
-          <Stop offset="1" stopColor={face.accent} stopOpacity={0} />
-        </RadialGradient>
-      </Defs>
-      <Rect x={0} y={0} width={width} height={bodyH} fill="url(#fl-fb-body)" />
-      <Rect x={0} y={0} width={width} height={bodyH} fill="url(#fl-fb-glow)" />
-      {[0.28, 0.42, 0.56, 0.7, 0.84].map((k, i) => (
-        <Circle key={k} cx={cx} cy={cy} r={width * k} stroke={palette.gold} strokeOpacity={0.22 - i * 0.03} strokeWidth={Math.max(0.5, g.u * 0.5)} fill="none" />
-      ))}
-    </Svg>
-  );
-}
-
-function Back({ face, g }: { face: TagFace; g: Geometry }) {
-  const { u, width, bodyH } = g;
+function BackInk({ face, g }: { face: TagFace; g: TagGeometry }) {
+  const { u, bodyH } = g;
+  if (g.width < 60) {
+    return (
+      <View style={{ position: 'absolute', top: bodyH * 0.3, left: 0, right: 0, alignItems: 'center' }}>
+        <Monogram face={face} width={g.monogram.width} />
+      </View>
+    );
+  }
   const lines = balanceLines(face.backLine);
   return (
     <>
-      <Svg width={width} height={bodyH} style={{ position: 'absolute', top: 0, left: 0 }} pointerEvents="none">
-        <Defs>
-          <SvgLinearGradient id="fl-back-body" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#141416" />
-            <Stop offset="1" stopColor={palette.carbon} />
-          </SvgLinearGradient>
-          <RadialGradient id="fl-back-glow" cx={width / 2} cy={bodyH * 0.42} rx={width * 0.8} ry={bodyH * 0.32} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor={face.accent} stopOpacity={0.14} />
-            <Stop offset="1" stopColor={face.accent} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect x={0} y={0} width={width} height={bodyH} fill="url(#fl-back-body)" />
-        <Rect x={0} y={0} width={width} height={bodyH} fill="url(#fl-back-glow)" />
-      </Svg>
-      <View style={{ position: 'absolute', top: bodyH * 0.3, left: 8 * u, right: 8 * u, alignItems: 'center' }}>
-        <Monogram face={face} g={g} scale={1.25} />
+      <View style={{ position: 'absolute', top: bodyH * 0.24, left: 8 * u, right: 8 * u, alignItems: 'center' }}>
+        <Monogram face={face} width={g.monogram.width * 0.9} />
         <View style={{ height: 6 * u }} />
-        <GoldRule g={g} width={14} />
+        <View style={{ width: 14 * u, height: Math.max(0.6, 0.55 * u), backgroundColor: INK_SOFT }} />
         <View style={{ height: 6 * u }} />
         {lines.map((line) => (
           <Text
@@ -277,27 +374,28 @@ function Back({ face, g }: { face: TagFace; g: Geometry }) {
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.6}
-            style={{ fontFamily: fontFamily.semibold, fontSize: 5.6 * u, lineHeight: 8.6 * u, letterSpacing: 2 * u, color: palette.goldLight, textAlign: 'center' }}>
+            style={{ fontFamily: fontFamily.semibold, fontSize: 5.6 * u, lineHeight: 8.6 * u, letterSpacing: 2 * u, color: INK, textAlign: 'center', ...inkShadow(u) }}>
             {line}
           </Text>
         ))}
       </View>
-      <View style={{ position: 'absolute', top: bodyH * 0.74, left: 0, right: 0, alignItems: 'center' }}>
-        <NfcMark size={15 * u} />
+      <SpacedCaps text="FINISHER LEGACY" u={u} top={bodyH * 0.8} />
+      <View style={{ position: 'absolute', top: bodyH * 0.86, left: 0, right: 0, alignItems: 'center' }}>
+        <NfcMark size={12 * u} />
       </View>
     </>
   );
 }
 
-/** "•)))" — the contactless mark from the deck, in Oro Legacy. */
+/** "•)))" — the contactless mark printed on the piece. */
 function NfcMark({ size }: { size: number }) {
-  const stroke = Math.max(0.8, size * 0.075);
+  const stroke = (Math.max(0.8, size * 0.08) * 24) / size;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Circle cx={5} cy={12} r={1.6} fill={palette.gold} />
-      <Path d="M9 8.5a5 5 0 0 1 0 7" stroke={palette.gold} strokeWidth={(stroke * 24) / size} strokeLinecap="round" fill="none" />
-      <Path d="M12.5 5.5a9 9 0 0 1 0 13" stroke={palette.gold} strokeWidth={(stroke * 24) / size} strokeLinecap="round" fill="none" />
-      <Path d="M16 2.5a13 13 0 0 1 0 19" stroke={palette.gold} strokeWidth={(stroke * 24) / size} strokeLinecap="round" fill="none" />
+      <Circle cx={5} cy={12} r={1.6} fill={INK} />
+      <Path d="M9 8.5a5 5 0 0 1 0 7" stroke={INK} strokeWidth={stroke} strokeLinecap="round" fill="none" />
+      <Path d="M12.5 5.5a9 9 0 0 1 0 13" stroke={INK} strokeWidth={stroke} strokeLinecap="round" fill="none" />
+      <Path d="M16 2.5a13 13 0 0 1 0 19" stroke={INK} strokeWidth={stroke} strokeLinecap="round" fill="none" />
     </Svg>
   );
 }

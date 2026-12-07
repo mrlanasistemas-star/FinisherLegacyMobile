@@ -18,17 +18,80 @@ const nullableString = z
     return trimmed ? trimmed : null;
   });
 
-export const tagDesignSchema = z.object({
-  front_art_url: nullableString,
-  accent: z
-    .string()
-    .nullish()
-    .transform((value) => (value && HEX.test(value.trim()) ? value.trim() : null)),
-  name_line: z.string().trim().min(1),
-  discipline_line: nullableString,
-  back_line: z.string().trim().min(1),
-  monogram_url: nullableString,
-});
+/**
+ * Aliases a newer backend may use for the 2026-12 tag (chamfered octagon,
+ * metal rim, carbon print, webbing strap) → the canonical keys below. The
+ * first non-undefined alias wins; canonical keys always win over aliases.
+ */
+const TAG_DESIGN_ALIASES: Record<string, string[]> = {
+  preset: ['preset', 'tag_preset', 'design_preset', 'design_key', 'style'],
+  pattern: ['pattern', 'print', 'texture'],
+  frame_metal: ['frame_metal', 'frame', 'metal', 'rim', 'rim_metal'],
+  phrase: ['phrase', 'front_phrase', 'front_line', 'motto'],
+  base_color: ['base_color', 'primary_color'],
+  band_color: ['band_color', 'secondary_color', 'stripe_color'],
+  render_url: ['render_url', 'render_3d_url', 'front_render_url'],
+};
+
+function normalizeTagDesignInput(raw: unknown): unknown {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw;
+  const source = raw as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...source };
+  for (const [key, aliases] of Object.entries(TAG_DESIGN_ALIASES)) {
+    const hit = aliases.find((alias) => source[alias] !== undefined);
+    if (hit !== undefined) out[key] = source[hit];
+  }
+  // `show_phrase: false` is the "TAP NFC" variant: no phrase on the front.
+  if (source.show_phrase === false) out.phrase = null;
+  return out;
+}
+
+const hexOrNull = z
+  .unknown()
+  .optional()
+  .transform((value) => (typeof value === 'string' && HEX.test(value.trim()) ? value.trim() : null));
+
+const looseString = z
+  .unknown()
+  .optional()
+  .transform((value) => (typeof value === 'string' && value.trim() ? value.trim() : null));
+
+/**
+ * `tag_design`. Older servers send the destination contract (`name_line`,
+ * `back_line`, `front_art_url`…); newer ones add the preset fields of the
+ * redesigned tag (`preset`, `pattern`, `frame_metal`, `phrase`, colors,
+ * `render_url`). Everything new is optional; a design needs at least a
+ * name line or a preset to count.
+ *
+ * `phrase` keeps the difference between "not sent" (`undefined` → the
+ * preset's own phrase) and "sent empty/null" (`null` → "TAP NFC" variant).
+ */
+export const tagDesignSchema = z.preprocess(
+  normalizeTagDesignInput,
+  z
+    .object({
+      front_art_url: nullableString,
+      accent: hexOrNull,
+      name_line: looseString,
+      discipline_line: nullableString,
+      back_line: looseString,
+      monogram_url: nullableString,
+      preset: looseString,
+      pattern: looseString,
+      frame_metal: looseString,
+      phrase: z
+        .unknown()
+        .optional()
+        .transform((value) => {
+          if (value === undefined) return undefined;
+          return typeof value === 'string' && value.trim() ? value.trim() : null;
+        }),
+      base_color: hexOrNull,
+      band_color: hexOrNull,
+      render_url: looseString,
+    })
+    .refine((design) => design.name_line !== null || design.preset !== null, { message: 'tag_design needs name_line or preset' }),
+);
 
 export type TagDesign = z.infer<typeof tagDesignSchema>;
 

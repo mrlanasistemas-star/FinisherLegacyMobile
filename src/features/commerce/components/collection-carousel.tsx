@@ -26,7 +26,6 @@ export interface CarouselItem {
   /** "Ver colección" / "$590" */
   cta: string;
   face: TagFace;
-  accent: string | null;
   onPress: () => void;
 }
 
@@ -94,7 +93,7 @@ function CarouselCard({ item, index, interval, width, scrollX, animate }: Carous
     <Animated.View style={[{ width }, style]}>
       <PressableScale onPress={item.onPress} haptic="light" accessibilityRole="button" accessibilityLabel={[item.title, item.eyebrow, item.cta].filter(Boolean).join(', ')}>
         <View style={{ borderRadius: 26, borderCurve: 'continuous', backgroundColor: colors.card, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' }}>
-          <TagStage accent={item.accent} bordered={false} style={{ height: stageH, alignItems: 'center', justifyContent: 'center' }}>
+          <TagStage accent={item.face.accent} bordered={false} style={{ height: stageH, alignItems: 'center', justifyContent: 'center' }}>
             <TagRender face={item.face} width={Math.round(width * 0.34)} style={{ transform: [{ rotate: '-5deg' }] }} />
           </TagStage>
           <View style={{ padding: spacing.md, gap: 2 }}>

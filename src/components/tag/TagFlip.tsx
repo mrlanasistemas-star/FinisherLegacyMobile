@@ -6,9 +6,12 @@ import Animated, {
   cancelAnimation,
   interpolate,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
+  withSequence,
   withSpring,
   withTiming,
   type SharedValue,
@@ -52,7 +55,23 @@ export function TagFlip({ face, size = 'lg', width, float = true, tilt = false, 
   const rotation = useSharedValue(0);
   const start = useSharedValue(0);
   const bob = useSharedValue(0);
+  // Light sweeping across the metal rim: off-screen at ±1.8, a pass every ~4.5 s.
+  const sweep = useSharedValue(-1.8);
   const [side, setSide] = useState<TagSide>('front');
+
+  useEffect(() => {
+    if (reduceMotion || !active) {
+      cancelAnimation(sweep);
+      sweep.value = -1.8;
+      return;
+    }
+    sweep.value = -1.8;
+    sweep.value = withDelay(
+      600,
+      withRepeat(withSequence(withTiming(1.8, { duration: 1700, easing: Easing.inOut(Easing.quad) }), withDelay(2800, withTiming(-1.8, { duration: 0 }))), -1),
+    );
+    return () => cancelAnimation(sweep);
+  }, [reduceMotion, active, sweep]);
 
   useEffect(() => {
     if (!float || !active) {
@@ -124,9 +143,9 @@ export function TagFlip({ face, size = 'lg', width, float = true, tilt = false, 
           onAccessibilityAction={flip}
           style={[{ width: g.width, height: g.height }, floatStyle]}>
           {tilt ? (
-            <TiltLayer active={active} rotation={rotation} face={face} width={g.width} />
+            <TiltLayer active={active} rotation={rotation} sweep={sweep} face={face} width={g.width} />
           ) : (
-            <Faces rotation={rotation} face={face} width={g.width} />
+            <Faces rotation={rotation} sheen={sweep} face={face} width={g.width} />
           )}
         </Animated.View>
       </GestureDetector>
@@ -138,20 +157,37 @@ export function TagFlip({ face, size = 'lg', width, float = true, tilt = false, 
   );
 }
 
-/** Wraps the faces in a sensor-driven lean; mounted only when `tilt` is on. */
-function TiltLayer({ active, rotation, face, width }: { active: boolean; rotation: SharedValue<number>; face: TagFace; width: number }) {
+/**
+ * Wraps the faces in a sensor-driven lean; mounted only when `tilt` is on.
+ * The lean also moves the specular band on the rim, so the metal catches
+ * the light as the phone turns.
+ */
+function TiltLayer({
+  active,
+  rotation,
+  sweep,
+  face,
+  width,
+}: {
+  active: boolean;
+  rotation: SharedValue<number>;
+  sweep: SharedValue<number>;
+  face: TagFace;
+  width: number;
+}) {
   const { rx, ry } = useDeviceTilt(active, 9);
+  const sheen = useDerivedValue(() => sweep.value + (ry.value + rx.value * 0.5) / 12);
   const style = useAnimatedStyle(() => ({
     transform: [{ perspective: 1000 }, { rotateX: `${rx.value}deg` }, { rotateY: `${ry.value}deg` }],
   }));
   return (
     <Animated.View style={[{ flex: 1 }, style]}>
-      <Faces rotation={rotation} face={face} width={width} />
+      <Faces rotation={rotation} sheen={sheen} face={face} width={width} />
     </Animated.View>
   );
 }
 
-function Faces({ rotation, face, width }: { rotation: SharedValue<number>; face: TagFace; width: number }) {
+function Faces({ rotation, sheen, face, width }: { rotation: SharedValue<number>; sheen: SharedValue<number>; face: TagFace; width: number }) {
   const frontStyle = useAnimatedStyle(() => {
     const angle = ((rotation.value % 360) + 360) % 360;
     const showing = angle < 90 || angle > 270;
@@ -171,10 +207,10 @@ function Faces({ rotation, face, width }: { rotation: SharedValue<number>; face:
   return (
     <>
       <Animated.View style={[{ position: 'absolute', top: 0, left: 0, backfaceVisibility: 'hidden' }, frontStyle]}>
-        <TagRender face={face} side="front" width={width} />
+        <TagRender face={face} side="front" width={width} sheen={sheen} />
       </Animated.View>
       <Animated.View style={[{ position: 'absolute', top: 0, left: 0, backfaceVisibility: 'hidden' }, backStyle]}>
-        <TagRender face={face} side="back" width={width} />
+        <TagRender face={face} side="back" width={width} sheen={sheen} />
       </Animated.View>
     </>
   );
