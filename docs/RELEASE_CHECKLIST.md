@@ -2,7 +2,7 @@
 
 Estado real verificado — no se marca ✅ nada que no se haya confirmado.
 
-> **Publicación en tiendas:** la guía vigente (fichas, Data safety, App Privacy, notas de revisión, cuenta demo, pendientes externos) está en [`docs/store/`](./store/README.md). Este documento queda como checklist técnico general.
+> **Publicación en tiendas:** la guía paso a paso vigente (comandos `eas build` / `eas submit`, fichas es/en, Data safety, App Privacy, notas de revisión, cuenta demo, AASA / assetlinks y pendientes externos) está en [`docs/store/`](./store/README.md). Este documento queda como checklist técnico general.
 
 ## App identity
 
@@ -13,9 +13,16 @@ Estado real verificado — no se marca ✅ nada que no se haya confirmado.
 - ✅ `ios.supportsTablet: false` (V1 no se diseñó para iPad).
 - ✅ Sin login social (solo correo y contraseña): Sign in with Apple no aplica.
 
+## Build Android / iOS
+
+- ✅ targetSdk / compileSdk 36 (por defecto de SDK 57 / RN 0.86; Play exige ≥ 35). minSdk 24.
+- ✅ Hermes (por defecto; `jsEngine` no se define en la config).
+- ✅ R8 en release de Android (`expo-build-properties`: minify + shrinkResources, reglas `-keep` para NFC y expo-iap). ⚠️ Probar cada versión en el APK `preview` (también es release) antes de subir el AAB.
+- ✅ Textos de permisos iOS en español e inglés (`locales/es.json`, `locales/en.json`), incluido `NFCReaderUsageDescription`.
+
 ## Plugins nativos (requieren development build / EAS, no Expo Go)
 
-- ✅ `expo-image-picker`, `expo-video`, `expo-audio`, `expo-location`, `expo-notifications`, `expo-secure-store`, `expo-iap`, `react-native-nfc-manager`. (`@stripe/stripe-react-native` retirado: pago web de OpenPay.)
+- ✅ `expo-image-picker`, `expo-video`, `expo-audio`, `expo-location`, `expo-notifications`, `expo-secure-store`, `expo-iap`, `expo-build-properties`, `react-native-nfc-manager`. (`@stripe/stripe-react-native` retirado: pago web de OpenPay.)
 
 ## Permisos
 
@@ -23,7 +30,8 @@ Estado real verificado — no se marca ✅ nada que no se haya confirmado.
 
 ## EAS
 
-- ✅ `eas.json` con perfiles `development`, `preview` (APK) y `production` (AAB); `EXPO_PUBLIC_API_URL` inyectada en `preview`/`production`.
+- ✅ `eas.json` con perfiles `development`, `preview` (APK) y `production` (AAB); `EXPO_PUBLIC_API_URL` inyectada en `preview`/`production`; versionado remoto + `autoIncrement` en `production`.
+- ⚠️ `submit.production.ios` tiene `REEMPLAZAR_APPLE_TEAM_ID` / `REEMPLAZAR_ASC_APP_ID` (ver `docs/store/pendientes-externos.md`).
 - ✅ `extra.eas.projectId` existe.
 
 ## Configuración externa pendiente (lo único que el código no puede resolver)

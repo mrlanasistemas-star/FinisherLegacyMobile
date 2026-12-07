@@ -1,16 +1,19 @@
 # Notas para revisores (copiar y pegar)
 
-Antes de enviar: en **producción** ejecuta
+## Checklist antes de cada envío
 
-```bash
-php artisan app:review-account revision@finisherlegacy.com
-```
+- [ ] En el **servidor de producción**:
+  ```bash
+  php artisan app:review-account revision@finisherlegacy.com
+  ```
+  Crea (o renueva) una cuenta «Revisión App (demo)», perfil privado, con una historia y una medalla de ejemplo tituladas «[DEMO]», visibles solo para esa cuenta. Volver a ejecutarlo reinicia la contraseña y los datos demo.
+- [ ] Reemplaza `<CORREO>` / `<CONTRASEÑA>` abajo con lo que imprime el comando.
+- [ ] Sube el video (guion al final) a YouTube como **no listado** y reemplaza `<VIDEO_URL>` — PENDIENTE.
+- [ ] **Compra dentro de la app:** en Administración › Cuotas debe haber un paquete de ampliación **activo y de alcance global** (la historia demo no tiene Tag, así que un paquete limitado a un producto no le aplica) con sus IDs de App Store / Google Play, y esos productos deben estar aprobados o «Listos para enviar». Si no, el botón «Ampliar espacio» no aparece.
+- [ ] OpenPay activo en producción (si no, el checkout muestra «El pago con tarjeta todavía no está activo»).
+- [ ] Pega el bloque en inglés en App Store Connect › App Review Information › Notes, y el bloque «Google Play — App access» en Play Console › Contenido de la app › Acceso a la app.
 
-y reemplaza `<CORREO>` / `<CONTRASEÑA>` con lo que imprime. El comando crea (o renueva) una cuenta marcada «Revisión App (demo)», perfil privado, con una historia y una medalla de ejemplo tituladas «[DEMO]», visibles solo para esa cuenta. Volver a ejecutarlo reinicia la contraseña y los datos demo.
-
-Sube el video a YouTube como **no listado** y reemplaza `<VIDEO_URL>`.
-
-**Compra dentro de la app (ampliación de fotos).** La historia «[DEMO]» de la cuenta de revisión es la que el revisor usa para ver «Ampliar espacio». Antes de enviar, confirma en Administración › Cuotas que hay un paquete de ampliación **activo, de alcance global** (la historia demo no tiene un Tag asociado, así que un paquete limitado a un producto o tipo no le aplica) con sus identificadores de App Store / Google Play, y que esos productos están aprobados o «Listos para enviar» en cada tienda. Si no, el botón no aparece.
+Ruta para eliminar la cuenta dentro de la app (la piden ambas tiendas): **Perfil › ícono de engrane (Configuración) › Contraseña y cuenta › Eliminar mi cuenta** (`DELETE /api/v1/me/account`; pide la contraseña o escribir ELIMINAR). Web, sin la app: `https://finisherlegacy.com/eliminar-cuenta`.
 
 ---
 
@@ -29,14 +32,14 @@ NFC (Finisher Legacy Tag)
 The Finisher Legacy Tag is a physical NFC keepsake (a strap with an NTAG chip) sold as a physical product. The app uses Core NFC only when the user taps "Activar una pieza con NFC" (Recuerdos tab) to link a new tag to their account and verify it. A reviewer has no tag, so the full flow is shown in this video: <VIDEO_URL>. Without a tag the screen shows the instructions and the "hold your tag near the phone" sheet. The tag does not unlock any paid digital content or app functionality; it opens the athlete's own story page.
 
 Background location (UIBackgroundModes: location)
-Used only by "Seguimiento en vivo": the athlete starts it from one of their races, accepts an in-app explanation, and their position is shared with people who have the tracking link while the phone is locked during the race. It stops when they end it or the race finishes. Shown in the video.
+Used only while the athlete has started one of two things: (1) an outdoor workout ("Modo entrenamiento"), to measure distance and pace with the phone locked in a pocket; (2) "Seguimiento en vivo" from one of their races, after an in-app explanation, so the people who have the tracking link can follow their position during the race. Both stop when the athlete ends them (live tracking also stops when the race finishes). Location is never collected otherwise. Shown in the video.
 
 Background audio (UIBackgroundModes: audio)
 Cheer messages and training audio keep playing with the screen locked while the athlete runs. Playback only; the app never records audio and does not request the microphone.
 Guideline 2.5.4: in "Modo entrenamiento" with "one message every N minutes", the athlete starts a workout whose whole purpose is to hear their cheer messages through the headphones at set times while the phone is locked. Between two messages the app keeps its audio session alive with a near-silent track, mixed with (never interrupting) the athlete's music, so the next message plays on time. It runs only while a workout is active: it stops when the athlete pauses or ends the workout, or when every message has played. The screen shows "Sesión activa" and a battery note meanwhile.
 
 Purchases
-The store sells physical goods (Finisher Legacy Tags, shipped to the user), paid through an external payment processor on our website (guideline 3.1.3(e)).
+The store sells physical goods (Finisher Legacy Tags and NFC cheer cards, shipped to the user), paid through an external payment processor on our website (guideline 3.1.3(e)). Supporters who send cheer messages do so on our website, without the app.
 
 In-App Purchase (photo expansions)
 The only digital item is extra photo space for a story ("photo expansion"), a consumable sold exclusively through In-App Purchase (StoreKit); it is never offered through the external processor in the app. Every story includes free photo space; the expansion only adds more. Where to find it: Recuerdos tab › "Mis historias" › open a story › the storage card shows used / available photos and the "Ampliar espacio" button, which opens the purchase sheet. The demo account already has a sample story ("[DEMO] Mi primer medio maratón"), so "Mis historias" opens it directly. No subscriptions; nothing else in the app is unlocked by payment.
@@ -50,7 +53,7 @@ User-generated content (guideline 1.2)
 - Contact: hola@finisherlegacy.com (also in Configuración › Escríbenos).
 
 Account deletion
-Perfil › Configuración (gear) › Contraseña y cuenta › Eliminar mi cuenta. Also available at https://finisherlegacy.com/eliminar-cuenta.
+Perfil › gear icon (Configuración) › Contraseña y cuenta › Eliminar mi cuenta. Also available at https://finisherlegacy.com/eliminar-cuenta.
 
 Sign-in
 Email and password only (no third-party login).
@@ -71,14 +74,14 @@ NFC (Finisher Legacy Tag)
 El Finisher Legacy Tag es un recuerdo físico con chip NFC que se vende como producto físico. La app usa Core NFC solo cuando el usuario toca "Activar una pieza con NFC" (pestaña Recuerdos) para vincular un tag nuevo a su cuenta y verificarlo. El revisor no tiene un tag; el flujo completo está en este video: <VIDEO_URL>. El tag no desbloquea contenido digital de pago ni funciones de la app: abre la página de la historia del propio atleta.
 
 Ubicación en segundo plano
-Solo para "Seguimiento en vivo": el atleta lo inicia desde una de sus carreras, acepta una explicación en la app y su posición se comparte con quien tenga el enlace mientras el teléfono está bloqueado durante la carrera. Se detiene al terminarlo. Se muestra en el video.
+Solo mientras el atleta inició una de dos cosas: (1) un entrenamiento al aire libre ("Modo entrenamiento"), para medir distancia y ritmo con el teléfono bloqueado en el bolsillo; (2) "Seguimiento en vivo" desde una de sus carreras, tras una explicación en la app, para que quien tenga el enlace siga su posición durante la carrera. Ambos se detienen cuando el atleta los termina (el seguimiento también al acabar la carrera). Fuera de eso no se recopila la ubicación. Se muestra en el video.
 
 Audio en segundo plano
 Los mensajes de ánimo y el audio del entrenamiento siguen sonando con la pantalla bloqueada. Solo reproducción; la app no graba ni pide el micrófono.
 Directriz 2.5.4: en "Modo entrenamiento" con "un mensaje cada N minutos", el atleta inicia un entrenamiento cuyo propósito es escuchar sus mensajes de ánimo en los audífonos a intervalos con el teléfono bloqueado. Entre dos mensajes la app mantiene activa su sesión de audio con una pista casi silenciosa, mezclada con la música del atleta (nunca la interrumpe), para que el siguiente mensaje suene a tiempo. Solo funciona durante un entrenamiento activo: se detiene al pausarlo o terminarlo, o cuando ya sonaron todos los mensajes. Mientras tanto la pantalla muestra "Sesión activa" y un aviso de batería.
 
 Compras
-La tienda vende bienes físicos (Finisher Legacy Tag con envío), pagados con un procesador externo en nuestro sitio (3.1.3(e)).
+La tienda vende bienes físicos (Finisher Legacy Tag y tarjetas de ánimo NFC, con envío), pagados con un procesador externo en nuestro sitio (3.1.3(e)). Quienes envían mensajes de ánimo lo hacen en nuestro sitio web, sin la app.
 
 Compra dentro de la app (ampliación de fotos)
 El único artículo digital es espacio adicional para fotos de una historia ("ampliación de fotos"), un consumible que se vende únicamente mediante compra dentro de la app (In-App Purchase / StoreKit); en la app nunca se ofrece con el procesador externo. Cada historia incluye espacio gratis para fotos; la ampliación solo agrega más. Dónde encontrarlo: pestaña Recuerdos › "Mis historias" › abrir una historia › la tarjeta de espacio muestra las fotos usadas / disponibles y el botón "Ampliar espacio", que abre la hoja de compra. La cuenta demo ya tiene una historia de ejemplo ("[DEMO] Mi primer medio maratón"), así que "Mis historias" la abre directamente. No hay suscripciones; nada más en la app se desbloquea con un pago.
@@ -92,7 +95,7 @@ Contenido de usuarios (1.2)
 - Contacto: hola@finisherlegacy.com.
 
 Eliminación de cuenta
-Perfil › Configuración › Contraseña y cuenta › Eliminar mi cuenta. También en https://finisherlegacy.com/eliminar-cuenta.
+Perfil › engrane (Configuración) › Contraseña y cuenta › Eliminar mi cuenta. También en https://finisherlegacy.com/eliminar-cuenta.
 ```
 
 ## Google Play — App access (English, as Play reviewers read it)

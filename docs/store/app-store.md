@@ -1,118 +1,176 @@
-# App Store — Finisher Legacy
+# App Store — paso a paso
 
-Bundle ID: `com.finisherlegacy.app` · Solo iPhone (`supportsTablet: false`) · Vertical.
+Bundle ID: `com.finisherlegacy.app` · Solo iPhone (`supportsTablet: false`) · Vertical · Hermes.
 
-## 1. Apple Developer (developer.apple.com › Certificates, IDs & Profiles)
+Marca cada casilla al terminarla. Lo que depende de tus cuentas está también en [pendientes-externos.md](./pendientes-externos.md) como **PENDIENTE**.
 
-1. **Team ID**: Membership details → copiar (10 caracteres). Va en:
-   - `eas.json › submit.production.ios.appleTeamId` (reemplaza `REEMPLAZAR_APPLE_TEAM_ID`);
-   - `.env` del servidor: `APPLE_TEAM_ID=` (activa `/.well-known/apple-app-site-association`).
-2. **Identifiers › App ID** `com.finisherlegacy.app` con capabilities:
-   - **NFC Tag Reading** (entitlement `com.apple.developer.nfc.readersession.formats = [TAG]`).
-   - **Associated Domains** (`applinks:finisherlegacy.com`).
-   - **Push Notifications**.
-   - **In-App Purchase** (ampliaciones de fotos — ver §7).
-   EAS sincroniza estas capabilities en el primer `eas build` si inicias sesión con la cuenta del equipo; revisa que queden marcadas.
-3. **Keys › APNs key** (.p8): `eas credentials -p ios` → Push Notifications → subir o generar. Sin ella no llegan las notificaciones push.
-4. No se usa Sign in with Apple ni Apple Pay (no hay login social). Los productos físicos se pagan en el checkout web (OpenPay); los bienes digitales (espacio de fotos) solo con compras dentro de la app (§7).
+---
 
-## 2. App Store Connect › Mi app
+## Paso 0 — Requisitos previos
 
-| Campo | Valor |
+- [ ] **Apple Developer Program** activo (99 USD/año) — PENDIENTE (pendientes §2). Para que el vendedor aparezca como empresa hace falta cuenta de organización con **D-U-N-S**.
+- [ ] EAS CLI:
+  ```bash
+  npm i -g eas-cli
+  eas login
+  eas whoami
+  ```
+- [ ] No necesitas una Mac: EAS compila y firma en la nube.
+
+## Paso 1 — Team ID y placeholders
+
+- [ ] developer.apple.com › Account › **Membership details** → **Team ID** (10 caracteres) — PENDIENTE.
+- [ ] Reemplázalo en `eas.json › submit.production.ios.appleTeamId` (hoy `REEMPLAZAR_APPLE_TEAM_ID`).
+- [ ] `.env` del servidor de producción: `APPLE_TEAM_ID=<TEAM_ID>` (activa `/.well-known/apple-app-site-association` — Paso 10).
+
+## Paso 2 — Identificador y capacidades
+
+EAS crea el App ID y activa las capacidades en el primer build si inicias sesión con la cuenta del equipo. Comprueba en developer.apple.com › Certificates, IDs & Profiles › Identifiers › `com.finisherlegacy.app`:
+
+- [ ] **NFC Tag Reading** (entitlement `com.apple.developer.nfc.readersession.formats = [TAG]`; sin `NDEF`, evita el error ITMS-90778).
+- [ ] **Associated Domains** (`applinks:finisherlegacy.com`).
+- [ ] **Push Notifications** (`aps-environment = production` en builds de producción).
+- [ ] **In-App Purchase**.
+- [ ] Modos en segundo plano (Info.plist, no son capacidades del portal): `location` y `audio`.
+
+## Paso 3 — Credenciales iOS
+
+- [ ] Certificado de distribución y perfil de aprovisionamiento: los crea EAS en el primer build (elige «Let EAS handle it»).
+- [ ] **Llave APNs (.p8)** para push:
+  ```bash
+  eas credentials --platform ios    # production › Push Notifications › generar o subir la APNs key
+  ```
+- [ ] (Opcional, recomendado para `eas submit` sin pedir contraseña) **App Store Connect API Key**: `eas credentials --platform ios` › App Store Connect API Key › generar.
+
+## Paso 4 — Crear la app en App Store Connect
+
+- [ ] App Store Connect › Apps › **+** › Nueva app: plataforma iOS, nombre `Finisher Legacy`, idioma principal **Español (México)**, Bundle ID `com.finisherlegacy.app`, SKU `finisherlegacy-ios`, acceso completo.
+- [ ] Información de la app › **Apple ID** (número) → `eas.json › submit.production.ios.ascAppId` (hoy `REEMPLAZAR_ASC_APP_ID`) y `IOS_APP_STORE_ID` en el `.env` del servidor (smart app banner) — PENDIENTE.
+
+> Mientras `eas.json` tenga los valores `REEMPLAZAR_…`, `eas submit` falla. Reemplázalos (Pasos 1 y 4) antes de enviar.
+
+## Paso 5 — Versión y build
+
+- [ ] Si es versión nueva para usuarios, sube `app.json › expo.version`. El **buildNumber lo incrementa EAS** (`appVersionSource: remote` + `autoIncrement`).
+  ```bash
+  eas build:version:get --platform ios
+  ```
+- [ ] Build de producción:
+  ```bash
+  eas build --profile production --platform ios
+  ```
+
+## Paso 6 — Subir a App Store Connect / TestFlight
+
+- [ ] ```bash
+  eas submit --profile production --platform ios --latest      # último build
+  eas submit --profile production --platform ios --id <BUILD_ID>
+  # o compilar y enviar en un paso:
+  eas build --profile production --platform ios --auto-submit
+  ```
+- [ ] El build aparece en **TestFlight** tras el procesamiento (10–30 min). No pregunta por cifrado: `ITSAppUsesNonExemptEncryption = false` ya está en el Info.plist.
+- [ ] **TestFlight interno** en un iPhone real con NFC (XS o posterior): activar un Tag, tocar un Tag activado, entrenamiento con GPS y pantalla bloqueada, seguimiento en vivo, audio con pantalla bloqueada, push, enlace universal `https://finisherlegacy.com/t/…`, compra sandbox, eliminar cuenta (sin confirmar).
+
+## Paso 7 — Ficha de la versión
+
+| Campo | Español (México) | English (U.S.) — agregar como localización |
+|---|---|---|
+| Nombre (≤ 30) | `Finisher Legacy` | `Finisher Legacy` |
+| Subtítulo (≤ 30) | `Tu historia deportiva, viva` (27) | `Your running legacy, alive` (26) |
+| Palabras clave (≤ 100, comas sin espacios) | `correr,maratón,medallas,carreras,running,NFC,resultados,entrenamiento,GPS,atletas,trail,triatlón` (96) | `running,marathon,medals,race,NFC,results,training,GPS,live tracking,runner,trail,triathlon,5K,10K` (97) |
+| Texto promocional (≤ 170) | `Activa tu Finisher Legacy Tag, entrena con GPS, guarda cada carrera y deja que tu gente te siga en vivo el día de la carrera.` | `Activate your Finisher Legacy Tag, train with GPS, keep every race and let your people follow you live on race day.` |
+| Descripción | Descripción completa en español de [google-play.md › Paso 7](./google-play.md#paso-7--ficha-de-play-store-crecimiento--presencia-en-play-store--ficha-principal) | Descripción completa en inglés del mismo paso |
+
+| Campo general | Valor |
 |---|---|
-| Nombre (≤ 30) | `Finisher Legacy` |
-| Subtítulo (≤ 30) | `Tu historia deportiva, viva` |
-| Idioma principal | Español (México) |
-| Categoría principal / secundaria | Deportes / Redes sociales |
-| SKU | `finisherlegacy-ios` |
-| URL de soporte | https://finisherlegacy.com/contact |
-| URL de marketing | https://finisherlegacy.com |
-| URL de política de privacidad | https://finisherlegacy.com/privacy |
-| Licencia (EULA) | Personalizada → pegar/enlazar https://finisherlegacy.com/terms (incluye reglas de la comunidad con tolerancia cero) |
-| Copyright | `2026 Finisher Legacy` |
-| Precio | Gratis · con compras dentro de la app (ampliaciones de espacio, §7) |
+| Categoría principal | **Salud y forma física** (Health & Fitness) |
+| Categoría secundaria | **Deportes** (Sports) |
+| URL de soporte | `https://finisherlegacy.com/contact` |
+| URL de marketing | `https://finisherlegacy.com` |
+| URL de política de privacidad | `https://finisherlegacy.com/privacy` |
+| Licencia (EULA) | Personalizada → enlazar `https://finisherlegacy.com/terms` (incluye reglas de la comunidad con tolerancia cero) |
+| Copyright | `2026 Finisher Legacy` (cambiar por la razón social cuando exista — pendientes §12) |
+| Precio | Gratis, con compras dentro de la app |
+| Disponibilidad | Países donde se venden y envían los Tags |
 
-**Texto promocional** (≤ 170): `Activa tu Finisher Legacy Tag, guarda cada carrera y deja que tu gente te siga en vivo el día de la carrera.`
+**Por qué Salud y forma física + Deportes:** la función de uso diario es el entrenamiento (GPS, ritmo, audio de ánimo) y el registro de carreras propias; Apple reserva «Deportes» sobre todo a marcadores, noticias y equipos. Como secundaria, «Deportes» cubre resultados de eventos y medallas.
 
-**Palabras clave** (≤ 100, sin espacios tras comas): `correr,maratón,medallas,carreras,running,NFC,resultados,seguimiento,atletas,trail,triatlón`
+## Paso 8 — Clasificación por edad (cuestionario)
 
-**Descripción:** la misma descripción completa de [google-play.md](./google-play.md#1-ficha-de-play-store-grow--store-presence--main-store-listing).
+| Sección / pregunta | Respuesta |
+|---|---|
+| Controles parentales dentro de la app | No |
+| Verificación de edad (age assurance) | No |
+| Acceso web sin restricciones | No (solo abre páginas propias y de pago en el navegador del sistema) |
+| Contenido generado por usuarios | **Sí** (momentos, comentarios, fotos; moderado: filtro, reportes, bloqueo, revisión en 24 h) |
+| Mensajería y chat | **Sí** (comentarios y mensajes de ánimo de voz) |
+| Publicidad | No |
+| Lenguaje soez, terror, alcohol/tabaco/drogas, violencia, sexualidad/desnudos | Ninguno |
+| Información médica o de tratamiento | No |
+| Temas de salud o bienestar | Sí, poco frecuente (entrenamiento y fitness; sin consejos médicos) |
+| Apuestas, concursos, cajas de botín | No |
 
-### Clasificación por edad (cuestionario)
-- Contenido generado por usuarios / interacción entre usuarios: **Sí** (moderado: filtro, reportes, bloqueo).
-- Mensajería o chat: **Sí** (comentarios y mensajes de ánimo).
-- Comparte ubicación: **Sí**, solo con quien tiene el enlace de seguimiento.
-- Violencia, contenido sexual, drogas, apuestas, terror, lenguaje soez, contenido médico: **No / Ninguno**.
-- Navegador web sin restricciones: **No**.
-- Anuncios: **No**.
-Apple calcula la edad resultante (esperado: 13+ por la interacción entre usuarios).
+Apple calcula la edad (esperado: 13+ por la interacción entre usuarios). No la elijas a mano.
 
-### Cumplimiento de exportación
-`ITSAppUsesNonExemptEncryption = false` ya está en el Info.plist: App Store Connect no volverá a preguntar. Respuesta equivalente: «Solo usa cifrado exento (HTTPS / cifrado del sistema)».
+## Paso 9 — Privacidad de la app (etiquetas «nutricionales»)
 
-## 3. Privacidad de la app (etiquetas «nutricionales»)
+- [ ] ¿Recopila datos? **Sí.** Para **todos** los tipos: **vinculados a la identidad**, **no** usados para rastreo, única finalidad **Funcionalidad de la app** (no Publicidad, no Analítica, no Personalización).
 
-¿Recopila datos? **Sí.** Para todos los tipos: **vinculados a la identidad del usuario**, **no** usados para rastreo, única finalidad **Funcionalidad de la app** (no Publicidad, no Analítica, no Personalización de producto).
-
-| Categoría Apple | Tipo | Origen |
+| Categoría Apple | Tipo | De dónde sale |
 |---|---|---|
-| Información de contacto | Nombre, Correo electrónico, Número de teléfono, Dirección física | Registro, perfil, envío de pedidos |
-| Salud y fitness | Fitness | Resultados, tiempos, medallas, entrenamiento |
-| Ubicación | Ubicación precisa | Seguimiento en vivo iniciado por el usuario |
-| Contenido del usuario | Fotos o videos; Otro contenido del usuario | Medallas, momentos, recuerdos, comentarios, mensajes de ánimo |
-| Identificadores | ID de usuario; ID del dispositivo | Legacy ID / username; token de push |
-| Compras | Historial de compras | Pedidos |
+| Información de contacto | Nombre | Registro |
+| Información de contacto | Correo electrónico | Registro |
+| Información de contacto | Número de teléfono | Datos de entrega |
+| Información de contacto | Dirección física | Envío de pedidos |
+| Salud y forma física | Forma física (Fitness) | Entrenamientos, resultados, tiempos, medallas |
+| Ubicación | Ubicación precisa | Entrenamiento con GPS y seguimiento en vivo iniciados por el usuario |
+| Contenido del usuario | Fotos o videos | Medallas, momentos, recuerdos, perfil |
+| Contenido del usuario | Otro contenido del usuario | Comentarios, biografía, historias |
+| Identificadores | ID de usuario | Legacy ID / nombre de usuario |
+| Identificadores | ID del dispositivo | Token de push |
+| Compras | Historial de compras | Pedidos y ampliaciones |
 
-**No** se declara «Información financiera › Pago»: la tarjeta se captura en la página del procesador (navegador), nunca en la app ni en nuestros servidores. Esta tabla es idéntica a `app.config.ts › PRIVACY_MANIFEST › NSPrivacyCollectedDataTypes`; cámbialas juntas.
+**No** se declara: Información financiera › Pago (la tarjeta se captura en la página de OpenPay; Apple cobra los bienes digitales), Diagnósticos (no hay SDK de crash/analítica), Datos de uso, Contactos, Audio (la app no graba), Historial de navegación, Identificador de publicidad.
 
-**Privacy Manifest (APIs con motivo declarado):** UserDefaults `CA92.1`; FileTimestamp `C617.1`, `0A2A.1`, `3B52.1`; SystemBootTime `35F9.1`; DiskSpace `E174.1`, `85F4.1`. `NSPrivacyTracking = false`.
+Esta tabla es la misma que `app.config.ts › PRIVACY_MANIFEST › NSPrivacyCollectedDataTypes` — cambiarlas juntas.
 
-## 4. Información para la revisión (App Review Information)
+**Privacy Manifest** (`ios.privacyManifests`, ya configurado): `NSPrivacyTracking = false`; APIs con motivo declarado (las que usan React Native y los módulos Expo instalados):
 
-- **Inicio de sesión requerido:** Sí → usuario/contraseña impresos por `php artisan app:review-account revision@finisherlegacy.com` (en **producción**, justo antes de enviar).
-- **Contacto:** nombre, teléfono y correo reales del responsable (ver pendientes).
-- **Notas:** bloque «App Store — Review Notes» de [review-notes-es-en.md](./review-notes-es-en.md).
-- **Adjunto:** enlace al video de demostración (NFC + seguimiento en vivo + audio en segundo plano) dentro de las notas.
-
-## 5. Capturas
-
-Con `supportsTablet: false` **no** se piden capturas de iPad.
-
-| Tamaño | Píxeles verticales aceptados | ¿Obligatorio? |
+| API | Motivos | Quién la usa |
 |---|---|---|
-| iPhone 6.9" (Dynamic Island grande) | 1320×2868, 1290×2796, 1260×2736 | Recomendado (cubre 6.5") |
-| iPhone 6.5" (Face ID grande) | 1284×2778, 1242×2688 | Solo si no subes 6.9" |
+| UserDefaults | `CA92.1` | React Native, expo-constants, expo-notifications, expo-localization, expo-task-manager, expo-system-ui |
+| FileTimestamp | `C617.1`, `0A2A.1`, `3B52.1` | React Native, AsyncStorage, expo-file-system |
+| SystemBootTime | `35F9.1` | expo-device, boost (RN) |
+| DiskSpace | `E174.1`, `85F4.1` | expo-file-system |
 
-Hasta 10 por tamaño, PNG/JPG **sin transparencia**. Ver [screenshots.md](./screenshots.md). Recomendación: mantener `supportsTablet: false` hasta diseñar para iPad; activarlo obligaría a capturas de 13" y a pasar revisión en iPad.
+## Paso 10 — Universal links
 
-## 6. Build, TestFlight y envío
+- [ ] `APPLE_TEAM_ID` en el servidor (Paso 1).
+- [ ] Comprobar `https://finisherlegacy.com/.well-known/apple-app-site-association` → 200, `Content-Type: application/json`, sin redirecciones, con el JSON de [pendientes-externos.md](./pendientes-externos.md#archivos-well-known-que-sirve-el-backend).
+- [ ] Apple cachea el archivo en su CDN: tras cambiarlo, reinstala la app para probar. Prueba en el iPhone tocando un enlace `https://finisherlegacy.com/t/…` en Notas o Mensajes (no pegándolo en Safari).
 
-```bash
-eas login
-eas build -p ios --profile production     # buildNumber autoincrementado en EAS
-eas submit -p ios --profile production    # sube a App Store Connect (requiere ascAppId y appleTeamId reales)
-```
+## Paso 11 — Compras dentro de la app (ampliación de fotos)
 
-1. El build aparece en TestFlight tras el procesamiento (10–30 min). Responder el cumplimiento de exportación no será necesario.
-2. **TestFlight interno**: agrega tu equipo, prueba en un iPhone real NFC (XS o posterior), seguimiento en vivo con pantalla bloqueada, audio con pantalla bloqueada, push y eliminación de cuenta.
-3. App Store Connect › versión 1.0.0 → seleccionar el build → completar campos de las secciones 2–5 → **Enviar a revisión**.
-4. `ascAppId` = «Apple ID» numérico de la app en App Store Connect › Información de la app. Guárdalo también en `IOS_APP_STORE_ID` del servidor (smart app banner).
+Lo único digital que vende la app es **espacio extra de fotos para una historia**, **solo** con StoreKit (`expo-iap`), como exige la guía 3.1.1. Los bienes físicos se pagan con OpenPay en la web (3.1.3(e)). Detalle: backend `docs/renovacion/compras-dentro-de-app.md`.
 
-## 7. Compras dentro de la app (In-App Purchases)
+- [ ] Business › **Paid Apps Agreement** firmado, con banco y formularios fiscales (estado *Active*) — PENDIENTE.
+- [ ] Mi app › Monetización › Compras dentro de la app › **+** › **Consumible**. ID permanente sugerido `com.finisherlegacy.app.fotos10`; localizaciones es-MX y en-US («10 fotos más» / «10 more photos»); precio; captura de la hoja de compra + nota para la revisión: «Adds photo slots to the user's Legacy story; consumable; delivered by our server after verification».
+- [ ] El **primer** producto se envía **junto con una versión** (selecciónalo en la versión antes de «Enviar a revisión»).
+- [ ] Admin web › Límites y tarifas › la ampliación › «ID de producto en App Store» = el mismo ID.
+- [ ] Usuarios y acceso › Integraciones › **Compras dentro de la app** › generar llave → `.env` del servidor: `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_PRIVATE_KEY`, `APPLE_BUNDLE_ID=com.finisherlegacy.app`, `APPLE_IAP_ALLOW_SANDBOX=true` (el revisor compra en sandbox) — PENDIENTE.
+- [ ] Información de la app › **App Store Server Notifications** › Versión 2 → producción y sandbox: `https://finisherlegacy.com/api/webhooks/app-store` → «Enviar notificación de prueba» (200).
+- [ ] Usuarios y acceso › **Sandbox** › crear testers y probar en TestFlight: comprar, cancelar, Ask to Buy, modo avión tras pagar, «Restaurar compras».
 
-Lo único digital que vende la app es **espacio extra de fotos para un recuerdo Legacy** («Ampliar espacio»). Se cobra **solo** con StoreKit 2 (`expo-iap`), como exige la guía 3.1.1; la app nunca enlaza a la compra web. Detalle técnico y del servidor: `finisherLegacy/docs/renovacion/compras-dentro-de-app.md`.
+## Paso 12 — Información para la revisión y envío
 
-1. **Contrato:** App Store Connect › Business › **Paid Apps Agreement** firmado por el Account Holder, con **cuenta bancaria** y **formularios fiscales** completos (estado *Active*). Sin esto los productos no cargan y la app oculta la compra.
-2. **Productos:** Mi app › Monetización › **Compras dentro de la app** › «+» → tipo **Consumible** (se puede comprar varias veces y para distintos recuerdos). Un producto por ampliación; ID de referencia sugerido `com.finisherlegacy.app.fotos10` (el ID es permanente). Completar:
-   - Nombre de referencia y **localización es-MX**: nombre visible (p. ej. «10 fotos más») y descripción («Agrega 10 fotos a un recuerdo Legacy»).
-   - **Precio:** elegir el punto de precio (Apple publica una tabla de ~900 puntos por país; normalmente el equivalente a la tarifa web vigente). Apple convierte a cada tienda; impuestos incluidos.
-   - Disponibilidad: todos los países donde se publica la app.
-   - **Información para la revisión:** captura de la hoja de compra (pantalla Historia › «Ampliar espacio») y nota: «Adds photo slots to the user's Legacy story; consumable; delivered by our server after verification».
-   - El **primer** producto se envía a revisión **junto con una versión de la app** (selecciónalo en la versión antes de «Enviar a revisión»).
-3. **Admin web:** Límites y tarifas › abrir la ampliación › «ID de producto en App Store» = el mismo ID.
-4. **Llave del servidor:** Usuarios y acceso › Integraciones › **Compras dentro de la app** › generar llave → `.env` del servidor: `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_PRIVATE_KEY` (contenido o ruta del .p8, se descarga una sola vez), `APPLE_BUNDLE_ID=com.finisherlegacy.app`. Sin ellas el servidor responde `IAP_NOT_CONFIGURED` y la app oculta la compra.
-5. **Notificaciones de reembolso:** Información de la app › **App Store Server Notifications** › **Versión 2** → URL de producción **y** de sandbox: `https://finisherlegacy.com/api/webhooks/app-store` → «Enviar notificación de prueba» (debe dar 200). Un reembolso baja el límite de fotos; nunca borra fotos.
-6. **Sandbox testers:** Usuarios y acceso › **Sandbox** › Testers → crear correos de prueba (no Apple ID reales). En el iPhone: Ajustes › App Store › Cuenta de sandbox. Probar con TestFlight o build de desarrollo (no Expo Go): comprar, cancelar, Ask to Buy (pendiente), modo avión justo después de pagar (al reabrir se acredita), «Restaurar compras», y reembolso.
-7. **Revisión:** la cuenta de revisión (§4) debe tener al menos un recuerdo activado para que el revisor llegue a «Ampliar espacio». Apple compra en sandbox; el servidor lo acepta (`APPLE_IAP_ALLOW_SANDBOX=true`).
-8. **Privacidad:** «Compras › Historial de compras» ya está declarado (§3); no cambia. Apple procesa el pago: no se declara información financiera.
-9. Requiere **nueva build nativa** (`expo-iap` agrega StoreKit; plugin en `app.config.ts`).
+- [ ] **Inicio de sesión requerido: Sí** → usuario y contraseña que imprime `php artisan app:review-account revision@finisherlegacy.com` (en producción, justo antes de enviar).
+- [ ] **Contacto:** nombre, teléfono y correo reales del responsable — PENDIENTE (pendientes §13).
+- [ ] **Notas:** bloque «App Store — Review Notes (English)» de [review-notes-es-en.md](./review-notes-es-en.md), con la URL del video.
+- [ ] Capturas 6.9" (ver [screenshots.md](./screenshots.md)); con `supportsTablet: false` no se piden de iPad.
+- [ ] Versión 1.0.0 › elegir el build › **Añadir para revisión** › **Enviar a revisión**.
+- [ ] Recomendado: «Publicar manualmente esta versión» para controlar el día de salida.
+
+## Después: actualizaciones
+
+- Solo JavaScript / textos / imágenes: `npm run update:production -- "Qué cambió"` ([actualizaciones.md](./actualizaciones.md)). Apple lo permite para código JavaScript siempre que no cambie el propósito principal de la app ni agregue funciones que deban pasar revisión.
+- Cambios nativos: subir `version`, `eas build` + `eas submit` y nueva revisión.
