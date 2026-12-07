@@ -2,6 +2,7 @@ import { CircleAlert } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { useT } from '@/i18n';
 import { colors, spacing } from '@/theme/tokens';
 
 interface InlineErrorProps {
@@ -11,6 +12,7 @@ interface InlineErrorProps {
 
 /** A human, inline error with an optional retry — the alternative to an Alert. */
 export function InlineError({ message, onRetry }: InlineErrorProps) {
+  const t = useT();
   if (!message) return null;
 
   return (
@@ -33,7 +35,7 @@ export function InlineError({ message, onRetry }: InlineErrorProps) {
       {onRetry ? (
         <Pressable onPress={onRetry} hitSlop={12} accessibilityRole="button" style={{ minHeight: 32, justifyContent: 'center' }}>
           <AppText variant="caption" tone="gold">
-            Reintentar
+            {t('Reintentar')}
           </AppText>
         </Pressable>
       ) : null}
