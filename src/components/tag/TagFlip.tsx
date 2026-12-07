@@ -19,7 +19,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { useDeviceTilt, useHeroActive } from '@/components/brand/hero/hero-motion';
-import type { TagFace } from '@/features/commerce/tag-design';
+import { localizeFace, type TagFace } from '@/features/commerce/tag-design';
 import { haptics } from '@/utils/haptics';
 
 import { TagRender, tagGeometry, TAG_WIDTHS, type TagSide, type TagSize } from './TagRender';
@@ -47,8 +47,9 @@ interface TagFlipProps {
  * loop pauses when the screen is unfocused; under Reduce Motion the tag is
  * static and a flip is an instant swap.
  */
-export function TagFlip({ face, size = 'lg', width, float = true, tilt = false, onSideChange, style }: TagFlipProps) {
-  const { t } = useI18n();
+export function TagFlip({ face: rawFace, size = 'lg', width, float = true, tilt = false, onSideChange, style }: TagFlipProps) {
+  const { t, locale } = useI18n();
+  const face = localizeFace(rawFace, locale);
   const reduceMotion = useReducedMotion();
   const active = useHeroActive();
   const g = tagGeometry(width ?? TAG_WIDTHS[size]);

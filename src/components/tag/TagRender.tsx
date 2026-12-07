@@ -4,7 +4,7 @@ import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Pattern, Rect, Stop } from 'react-native-svg';
 
-import { METAL_STOPS, balanceLines, type TagFace } from '@/features/commerce/tag-design';
+import { METAL_STOPS, TAP_LINE, balanceLines, localizeFace, tagLanguage, type TagFace } from '@/features/commerce/tag-design';
 import { useI18n } from '@/i18n';
 import { fontFamily } from '@/theme/tokens';
 
@@ -41,13 +41,16 @@ interface TagRenderProps {
  * slot threaded by a flat black woven strap, and
  * - front: metallic FL monogram, the gold condensed italic phrase,
  *   "FINISHER LEGACY" and the NFC wave — or, without a phrase, the
- *   "TAP NFC" variant;
+ *   "ACERCA TU CELULAR" / "TAP NFC" variant;
+ * Every printed line follows the app's language (never mixed): default
+ * phrases are redrawn in it, a custom phrase is shown as it came.
  * - back: the same print, monogram, the back phrase and the NFC mark.
  * One static SVG per face (no per-frame work); the optional sheen overlay
  * is the only animated layer. No QR anywhere — the tag opens by NFC.
  */
-export const TagRender = memo(function TagRender({ face, side = 'front', size = 'md', width, shadow = true, sheen, style }: TagRenderProps) {
-  const { t } = useI18n();
+export const TagRender = memo(function TagRender({ face: rawFace, side = 'front', size = 'md', width, shadow = true, sheen, style }: TagRenderProps) {
+  const { t, locale } = useI18n();
+  const face = localizeFace(rawFace, locale);
   const g = tagGeometry(width ?? TAG_WIDTHS[size]);
   const label =
     side === 'front'
@@ -60,7 +63,7 @@ export const TagRender = memo(function TagRender({ face, side = 'front', size = 
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={[{ width: g.width, height: g.height }, style]}>
       <TagBody face={face} g={g} shadow={shadow} />
       <View pointerEvents="none" style={{ position: 'absolute', top: g.loopH, left: 0, width: g.width, height: g.bodyH }}>
-        {side === 'front' ? <FrontInk face={face} g={g} /> : <BackInk face={face} g={g} />}
+        {side === 'front' ? <FrontInk face={face} g={g} tapLine={TAP_LINE[tagLanguage(locale)]} /> : <BackInk face={face} g={g} />}
       </View>
       {sheen ? <TagSheen progress={sheen} g={g} metal={face.metal} /> : null}
     </View>
@@ -272,11 +275,21 @@ const inkShadow = (u: number) => ({
   textShadowRadius: Math.max(0.5, 0.8 * u),
 });
 
-function SpacedCaps({ text, u, top, size = 5.2 }: { text: string; u: number; top: number; size?: number }) {
+/** Drawing units across the print available to a centered line. */
+const LINE_W = W - 8;
+/** Montserrat caps: average advance per character, in ems. */
+const CAP_EM = 0.72;
+
+function SpacedCaps({ text, u, top, size: base = 5.2 }: { text: string; u: number; top: number; size?: number }) {
+  // Longer lines ("ACERCA TU CELULAR") shrink type and tracking together so nothing is cut.
+  const fit = Math.min(1, LINE_W / (text.length * (CAP_EM * base + 1.5)));
+  const size = base * fit;
   return (
     <Text
       allowFontScaling={false}
       numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.7}
       style={{
         position: 'absolute',
         top,
@@ -285,7 +298,7 @@ function SpacedCaps({ text, u, top, size = 5.2 }: { text: string; u: number; top
         textAlign: 'center',
         fontFamily: fontFamily.headingSemibold,
         fontSize: size * u,
-        letterSpacing: 1.5 * u,
+        letterSpacing: 1.5 * fit * u,
         color: INK_SOFT,
         includeFontPadding: false,
         ...inkShadow(u),
@@ -295,11 +308,26 @@ function SpacedCaps({ text, u, top, size = 5.2 }: { text: string; u: number; top
   );
 }
 
-function FrontInk({ face, g }: { face: TagFace; g: TagGeometry }) {
+/**
+ * Sets a phrase like the printed piece: 2 lines for short phrases, up to 4
+ * for long ones (the Spanish phrases run longer), and a type size that
+ * fits the longest line across the print.
+ */
+function phraseLayout(phrase: string | null): { lines: string[]; size: number; lineHeight: number } {
+  if (!phrase) return { lines: [], size: 0, lineHeight: 0 };
+  const lines = balanceLines(phrase, phrase.length <= 28 ? 14 : Math.max(12, Math.ceil(phrase.length / 4)));
+  const base = lines.length <= 2 ? 10.6 : lines.length === 3 ? 9.4 : 8.4;
+  const longest = Math.max(...lines.map((line) => line.length));
+  const size = Math.min(base, (W - 16) / (longest * CAP_EM));
+  // Accented capitals (É, Ó) need headroom or Android clips them.
+  const accented = /[À-ÖØ-Þ]/.test(phrase);
+  return { lines, size, lineHeight: size * (accented ? 1.26 : 1.12) };
+}
+
+function FrontInk({ face, g, tapLine }: { face: TagFace; g: TagGeometry; tapLine: string }) {
   const { u, bodyH } = g;
   const tiny = g.width < 60;
-  const lines = face.phrase ? balanceLines(face.phrase, face.phrase.length > 30 ? 10 : 14) : [];
-  const phraseSize = lines.length <= 2 ? 10.6 : lines.length === 3 ? 9.2 : 8.2;
+  const { lines, size: phraseSize, lineHeight } = phraseLayout(face.phrase);
   return (
     <>
       <View style={{ position: 'absolute', top: bodyH * 0.19, left: 0, right: 0, alignItems: 'center' }}>
@@ -308,9 +336,9 @@ function FrontInk({ face, g }: { face: TagFace; g: TagGeometry }) {
       {tiny ? null : face.phrase ? (
         <>
           <View style={{ position: 'absolute', top: bodyH * 0.33, left: 8 * u, right: 8 * u, alignItems: 'center', transform: [{ skewX: '-9deg' }] }}>
-            {lines.map((line) => (
+            {lines.map((line, index) => (
               <Text
-                key={line}
+                key={`${index}-${line}`}
                 allowFontScaling={false}
                 numberOfLines={1}
                 adjustsFontSizeToFit
@@ -318,7 +346,7 @@ function FrontInk({ face, g }: { face: TagFace; g: TagGeometry }) {
                 style={{
                   fontFamily: fontFamily.headingBlack,
                   fontSize: phraseSize * u,
-                  lineHeight: phraseSize * 1.12 * u,
+                  lineHeight: lineHeight * u,
                   letterSpacing: 0.2 * u,
                   color: INK,
                   textAlign: 'center',
@@ -342,7 +370,7 @@ function FrontInk({ face, g }: { face: TagFace; g: TagGeometry }) {
           <View style={{ position: 'absolute', top: bodyH * 0.67, left: 0, right: 0, alignItems: 'center' }}>
             <NfcMark size={12 * u} />
           </View>
-          <SpacedCaps text="TAP NFC" u={u} top={bodyH * 0.75} size={5.6} />
+          <SpacedCaps text={tapLine} u={u} top={bodyH * 0.75} size={5.6} />
           <View style={{ position: 'absolute', top: bodyH * 0.795, alignSelf: 'center', width: 10 * u, height: Math.max(0.6, 0.5 * u), backgroundColor: INK_SOFT }} />
         </>
       )}
@@ -367,9 +395,9 @@ function BackInk({ face, g }: { face: TagFace; g: TagGeometry }) {
         <View style={{ height: 6 * u }} />
         <View style={{ width: 14 * u, height: Math.max(0.6, 0.55 * u), backgroundColor: INK_SOFT }} />
         <View style={{ height: 6 * u }} />
-        {lines.map((line) => (
+        {lines.map((line, index) => (
           <Text
-            key={line}
+            key={`${index}-${line}`}
             allowFontScaling={false}
             numberOfLines={1}
             adjustsFontSizeToFit

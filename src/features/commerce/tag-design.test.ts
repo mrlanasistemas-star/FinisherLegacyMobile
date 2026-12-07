@@ -1,7 +1,14 @@
 import { tagGeometry, TAG_WIDTHS } from '@/components/tag/tag-geometry';
 import { palette } from '@/theme/tokens';
 
-import { DEFAULT_BACK_LINE, DEFAULT_PRESET, TAG_PRESETS, balanceLines, isTagProduct, presetFace, presetIdFrom, tagFaceFrom, withAlpha } from './tag-design';
+import { resetI18nForTests } from '@/i18n';
+import { setActiveLocale } from '@/i18n/active-locale';
+
+import { BACK_LINE, DEFAULT_PRESET, TAG_PRESETS, balanceLines, defaultPhraseOf, isTagProduct, localizeFace, presetFace, presetIdFrom, tagFaceFrom, withAlpha } from './tag-design';
+
+const DEFAULT_BACK_LINE = BACK_LINE.es;
+
+beforeEach(() => resetI18nForTests());
 
 /** Older destination contract (Veracruz…), still sent by servers before the redesign. */
 const legacyDesign = {
@@ -19,7 +26,8 @@ describe('tagFaceFrom — redesigned payload', () => {
     expect(face).toMatchObject({
       preset: 'grafito-oro',
       designName: 'Grafito Oro',
-      phrase: 'FINISH WHAT YOU STARTED.',
+      phrase: 'TERMINA LO QUE EMPEZASTE.',
+      phraseDefault: 'grafito-oro',
       metal: 'gold',
       pattern: 'carbon_stripes',
       nameLine: 'GRAFITO ORO',
@@ -46,7 +54,8 @@ describe('tagFaceFrom — redesigned payload', () => {
     expect(face.preset).toBe('carbono-forjado');
     expect(face.metal).toBe('silver');
     expect(face.pattern).toBe('forged_carbon');
-    expect(face.phrase).toBe('EVERY MILE HAS A STORY.');
+    // A default phrase (sent in any language) is drawn in the app's: Spanish here.
+    expect(face.phrase).toBe('CADA KILÓMETRO TIENE UNA HISTORIA.');
     expect(face.renderUrl).toContain('tag-art-v2');
     expect(face.accent).toBe('#9EA2AA');
   });
@@ -56,7 +65,38 @@ describe('tagFaceFrom — redesigned payload', () => {
     expect(tagFaceFrom({ preset: 'rose', phrase: '  ' }).phrase).toBeNull();
     expect(tagFaceFrom({ preset: 'rose', show_phrase: false }).phrase).toBeNull();
     expect(presetFace('carmesi', { phrase: false }).phrase).toBeNull();
-    expect(presetFace('carmesi').phrase).toBe('REMEMBER WHY YOU STARTED.');
+    expect(presetFace('carmesi').phrase).toBe('RECUERDA POR QUÉ EMPEZASTE.');
+  });
+});
+
+describe('tag lines follow the app language (never mixed)', () => {
+  it('draws the default phrases and back line in the active language', () => {
+    expect(presetFace('rose').phrase).toBe('LO QUE HACEMOS EN VIDA RESUENA EN LA ETERNIDAD.');
+    expect(presetFace('rose').backLine).toBe('TU HISTORIA SIGUE VIVA');
+    // Spanish app, server phrase still in English → Spanish default.
+    expect(tagFaceFrom({ preset: 'carmesi', phrase: 'Remember why you started.' }).phrase).toBe('RECUERDA POR QUÉ EMPEZASTE.');
+    setActiveLocale('en');
+    expect(presetFace('rose').phrase).toBe('WHAT WE DO IN LIFE ECHOES IN ETERNITY.');
+    expect(tagFaceFrom({ preset: 'grafito-oro', phrase: 'TERMINA LO QUE EMPEZASTE.', back_line: 'Tu historia sigue viva' })).toMatchObject({
+      phrase: 'FINISH WHAT YOU STARTED.',
+      backLine: 'YOUR STORY LIVES ON',
+    });
+  });
+
+  it('re-localizes a face at render, keeping custom phrases as they are', () => {
+    const face = presetFace('carbono-forjado');
+    expect(localizeFace(face, 'en').phrase).toBe('EVERY MILE HAS A STORY.');
+    expect(localizeFace(face, 'en').backLine).toBe('YOUR STORY LIVES ON');
+    expect(localizeFace(face, 'es')).toBe(face);
+    const custom = tagFaceFrom({ preset: 'rose', phrase: 'Corre por Ana', back_line: 'Siempre contigo' });
+    expect(custom.phraseDefault).toBeNull();
+    expect(localizeFace(custom, 'en')).toMatchObject({ phrase: 'CORRE POR ANA', backLine: 'SIEMPRE CONTIGO' });
+  });
+
+  it('recognizes any default phrase, in either language', () => {
+    expect(defaultPhraseOf('every mile has a story')).toBe('carbono-forjado');
+    expect(defaultPhraseOf('Recuerda por que empezaste')).toBe('carmesi');
+    expect(defaultPhraseOf('Corre por Ana')).toBeNull();
   });
 });
 
@@ -76,7 +116,7 @@ describe('tagFaceFrom — older payloads', () => {
     const face = tagFaceFrom(undefined, { name: 'Finisher Legacy Tag Cozumel', discipline: 'Running' });
     expect(face.backLine).toBe(DEFAULT_BACK_LINE);
     expect(face.disciplineLine).toBe('RUNNING');
-    expect(face.phrase).toBe(TAG_PRESETS[face.preset].phrase);
+    expect(face.phrase).toBe(TAG_PRESETS[face.preset].phrase.es);
   });
 
   it('treats an invalid design as absent', () => {

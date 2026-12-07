@@ -1,4 +1,5 @@
 import { getRegionalLocale } from '@/i18n';
+import { getActiveLocale } from '@/i18n/active-locale';
 import { parseTagDesign, type TagDesign } from '@/schemas/store';
 import { palette } from '@/theme/tokens';
 
@@ -25,12 +26,18 @@ export interface TagPalette {
   bandLight: string;
 }
 
+/** A line printed on the piece, in Spanish and English. */
+export interface LocalizedLine {
+  es: string;
+  en: string;
+}
+
 export interface TagPreset {
   id: TagPresetId;
   /** Display name ("Grafito Oro") — a product name, never translated. */
   name: string;
-  /** Front phrase printed on the piece (English, part of the product). */
-  phrase: string;
+  /** Front phrase printed on the piece, in each language of the app (never mixed with the interface's). */
+  phrase: LocalizedLine;
   metal: TagMetal;
   pattern: TagPattern;
   colors: TagPalette;
@@ -42,7 +49,7 @@ export const TAG_PRESETS: Record<TagPresetId, TagPreset> = {
   carmesi: {
     id: 'carmesi',
     name: 'Carmesí',
-    phrase: 'REMEMBER WHY YOU STARTED.',
+    phrase: { es: 'RECUERDA POR QUÉ EMPEZASTE.', en: 'REMEMBER WHY YOU STARTED.' },
     metal: 'rose_gold',
     pattern: 'carbon_stripes',
     colors: { base: ['#8A1428', '#3A0711'], weave: '#A21D34', band: '#B8233F', bandLight: '#E0435F' },
@@ -51,7 +58,7 @@ export const TAG_PRESETS: Record<TagPresetId, TagPreset> = {
   rose: {
     id: 'rose',
     name: 'Rosé',
-    phrase: 'WHAT WE DO IN LIFE ECHOES IN ETERNITY.',
+    phrase: { es: 'LO QUE HACEMOS EN VIDA RESUENA EN LA ETERNIDAD.', en: 'WHAT WE DO IN LIFE ECHOES IN ETERNITY.' },
     metal: 'rose_gold',
     pattern: 'carbon_stripes',
     colors: { base: ['#202024', '#0B0B0C'], weave: '#3A3A40', band: '#D98E98', bandLight: '#F3C2C4' },
@@ -60,7 +67,7 @@ export const TAG_PRESETS: Record<TagPresetId, TagPreset> = {
   'grafito-oro': {
     id: 'grafito-oro',
     name: 'Grafito Oro',
-    phrase: 'FINISH WHAT YOU STARTED.',
+    phrase: { es: 'TERMINA LO QUE EMPEZASTE.', en: 'FINISH WHAT YOU STARTED.' },
     metal: 'gold',
     pattern: 'carbon_stripes',
     colors: { base: ['#34343A', '#121214'], weave: '#45454C', band: '#D4A24C', bandLight: '#F4D58D' },
@@ -69,7 +76,7 @@ export const TAG_PRESETS: Record<TagPresetId, TagPreset> = {
   'carbono-forjado': {
     id: 'carbono-forjado',
     name: 'Carbono Forjado',
-    phrase: 'EVERY MILE HAS A STORY.',
+    phrase: { es: 'CADA KILÓMETRO TIENE UNA HISTORIA.', en: 'EVERY MILE HAS A STORY.' },
     metal: 'silver',
     pattern: 'forged_carbon',
     colors: { base: ['#26262A', '#0D0D0F'], weave: '#4A4A52', band: '#151517', bandLight: '#D2A679' },
@@ -92,8 +99,10 @@ export interface TagFace {
   preset: TagPresetId;
   /** "Carmesí" — the design's display name. */
   designName: string;
-  /** Upper-cased front phrase; `null` → the "TAP NFC" variant. */
+  /** Upper-cased front phrase in the app's language; `null` → the "ACERCA TU CELULAR" / "TAP NFC" variant. */
   phrase: string | null;
+  /** Whose default phrase `phrase` is (re-localized on a language change); `null` → a custom phrase or none. */
+  phraseDefault: TagPresetId | null;
   metal: TagMetal;
   pattern: TagPattern;
   colors: TagPalette;
@@ -103,16 +112,72 @@ export interface TagFace {
   nameLine: string;
   /** "TRIATLÓN 2026" — upper-cased, optional. */
   disciplineLine: string | null;
-  /** Back phrase ("TU HISTORIA SIGUE VIVA"), upper-cased. */
+  /** Back phrase ("TU HISTORIA SIGUE VIVA" / "YOUR STORY LIVES ON"), upper-cased. */
   backLine: string;
+  /** `backLine` is the default back phrase (re-localized on a language change). */
+  backLineDefault: boolean;
   /** Remote official monogram; `null` → bundled fl-monograma.png. */
   monogramUrl: string | null;
   /** Static 3D render of this design (`tag-art-v2`), when the server has one. */
   renderUrl: string | null;
 }
 
-/** The phrase engraved on the back: part of the product, not interface text — never translated. */
-export const DEFAULT_BACK_LINE = 'TU HISTORIA SIGUE VIVA';
+/**
+ * Lines printed on the piece follow the app's language — never mixed: a
+ * Spanish app draws Spanish phrases, any other language the English ones.
+ */
+export type TagLanguage = keyof LocalizedLine;
+
+export function tagLanguage(locale: string = getActiveLocale()): TagLanguage {
+  return locale.toLowerCase().startsWith('es') ? 'es' : 'en';
+}
+
+/** The default phrase engraved on the back. */
+export const BACK_LINE: LocalizedLine = { es: 'TU HISTORIA SIGUE VIVA', en: 'YOUR STORY LIVES ON' };
+/** Front line of the variant without a phrase. */
+export const TAP_LINE: LocalizedLine = { es: 'ACERCA TU CELULAR', en: 'TAP NFC' };
+/** @deprecated Spanish back line; use `BACK_LINE` + `tagLanguage()`. */
+export const DEFAULT_BACK_LINE = BACK_LINE.es;
+
+/** Comparable form of a printed line: no accents, case, spacing or final punctuation. */
+const lineKey = (value: string) =>
+  value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** A phrase that is any preset's default (in either language) → that preset; a custom phrase → `null`. */
+export function defaultPhraseOf(phrase: string | null | undefined): TagPresetId | null {
+  if (!phrase) return null;
+  const key = lineKey(phrase);
+  for (const id of TAG_PRESET_ORDER) {
+    const { es, en } = TAG_PRESETS[id].phrase;
+    if (key === lineKey(es) || key === lineKey(en)) return id;
+  }
+  return null;
+}
+
+/** The back line is the default one (in either language). */
+export function isDefaultBackLine(line: string | null | undefined): boolean {
+  if (!line) return true;
+  const key = lineKey(line);
+  return key === lineKey(BACK_LINE.es) || key === lineKey(BACK_LINE.en);
+}
+
+/**
+ * The face with its default lines in `locale`'s language. Custom lines
+ * (an admin's own phrase) are shown as they are. Cheap: call it at render
+ * with `useLocale()` so a language change redraws the piece.
+ */
+export function localizeFace(face: TagFace, locale: string = getActiveLocale()): TagFace {
+  const lang = tagLanguage(locale);
+  const phrase = face.phraseDefault ? TAG_PRESETS[face.phraseDefault].phrase[lang] : face.phrase;
+  const backLine = face.backLineDefault ? BACK_LINE[lang] : face.backLine;
+  if (phrase === face.phrase && backLine === face.backLine) return face;
+  return { ...face, phrase, backLine };
+}
 
 const upper = (value: string) => value.toLocaleUpperCase(getRegionalLocale());
 
@@ -183,8 +248,16 @@ export function tagFaceFrom(design: unknown, fallback: TagFaceFallback = {}): Ta
   const hasPreset = presetIdFrom(parsed?.preset) !== null;
   const discipline = parsed ? parsed.discipline_line : (fallback.discipline?.trim() ?? null);
 
-  let phrase: string | null = preset.phrase;
-  if (parsed && parsed.phrase !== undefined) phrase = parsed.phrase;
+  // The server sends the phrase already in the request's language; any
+  // default phrase (es or en) is redrawn in the app's current language.
+  const lang = tagLanguage();
+  let phrase: string | null = preset.phrase[lang];
+  let phraseDefault: TagPresetId | null = preset.id;
+  if (parsed && parsed.phrase !== undefined) {
+    phraseDefault = defaultPhraseOf(parsed.phrase);
+    phrase = phraseDefault ? TAG_PRESETS[phraseDefault].phrase[lang] : parsed.phrase;
+  }
+  const backLineDefault = isDefaultBackLine(parsed?.back_line);
 
   const colors: TagPalette = {
     ...preset.colors,
@@ -200,13 +273,15 @@ export function tagFaceFrom(design: unknown, fallback: TagFaceFallback = {}): Ta
     preset: preset.id,
     designName: preset.name,
     phrase: phrase ? upper(phrase) : null,
+    phraseDefault,
     metal: metalFrom(parsed?.frame_metal, preset.metal),
     pattern: patternFrom(parsed?.pattern, preset.pattern),
     colors,
     accent: hasPreset && parsed?.accent ? parsed.accent : preset.accent,
     nameLine: upper(name),
     disciplineLine: discipline ? upper(discipline) : null,
-    backLine: upper(parsed?.back_line ?? DEFAULT_BACK_LINE),
+    backLine: backLineDefault || !parsed?.back_line ? BACK_LINE[lang] : upper(parsed.back_line),
+    backLineDefault,
     monogramUrl: parsed?.monogram_url ?? null,
     renderUrl: parsed?.render_url ?? null,
   };
