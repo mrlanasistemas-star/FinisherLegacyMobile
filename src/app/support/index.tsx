@@ -24,6 +24,7 @@ import { spacing } from '@/theme/tokens';
 import { describeSupportStatus } from '@/utils/support-status';
 import type { SupportSessionSummary } from '@/types/models';
 import { useI18n } from '@/i18n';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 function SessionRow({ session, onPress }: { session: SupportSessionSummary; onPress: () => void }) {
   const { t } = useI18n();
@@ -111,6 +112,7 @@ export default function SupportScreen() {
         <FlatList
           data={sessions}
           keyExtractor={(item) => String(item.id)}
+          {...LIST_PERF}
           ListHeaderComponent={header}
           contentContainerStyle={{ gap: spacing.sm, paddingBottom: insets.bottom + spacing.xl }}
           refreshControl={<BrandRefreshControl refreshing={isRefetching} onRefresh={refetch} />}

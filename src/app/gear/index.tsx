@@ -17,6 +17,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { useMyGear } from '@/hooks/use-gear';
 import { useI18n } from '@/i18n';
 import { colors, spacing } from '@/theme/tokens';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 const NAV_HEIGHT = 52;
 const ACTIVATE_HREF = '/activate' as Href;
@@ -56,6 +57,7 @@ export default function GearScreen() {
         scrollEventThrottle={16}
         data={isPending || isError ? [] : gear}
         keyExtractor={(item) => item.uuid}
+        {...LIST_PERF}
         ListHeaderComponent={header}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: insets.top + NAV_HEIGHT, paddingBottom: insets.bottom + spacing.xl, flexGrow: 1 }}

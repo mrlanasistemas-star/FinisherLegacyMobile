@@ -23,6 +23,7 @@ import { colors, fontFamily, spacing } from '@/theme/tokens';
 import type { AppNotification } from '@/types/models';
 import { relativeTime, timeBucket, timeBucketLabel, type TimeBucket } from '@/utils/relative-time';
 import { useI18n } from '@/i18n';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 const TYPE_ICON: Record<string, typeof Bell> = {
   new_follower: UserPlus,
@@ -101,6 +102,7 @@ export default function NotificationsScreen() {
         <SectionList
           sections={sections}
           keyExtractor={(item) => item.id}
+          {...LIST_PERF}
           stickySectionHeadersEnabled={false}
           contentContainerStyle={{ paddingBottom: insets.bottom + spacing.xxl, flexGrow: 1 }}
           refreshControl={<BrandRefreshControl refreshing={isRefetching} onRefresh={refetch} />}

@@ -18,6 +18,7 @@ import { colors, spacing } from '@/theme/tokens';
 import type { EventEditionCard } from '@/types/models';
 import { isPastDate } from '@/utils/dates';
 import { useI18n } from '@/i18n';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 type Filter = 'upcoming' | 'past';
 
@@ -58,6 +59,7 @@ export default function EventsScreen() {
         <FlatList
           data={editions}
           keyExtractor={(item) => String(item.id)}
+          {...LIST_PERF}
           contentContainerStyle={{ gap: spacing.md, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xl, flexGrow: 1 }}
           refreshControl={<BrandRefreshControl refreshing={isRefetching} onRefresh={refetch} />}
           onEndReachedThreshold={0.4}

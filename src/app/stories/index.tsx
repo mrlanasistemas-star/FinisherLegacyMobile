@@ -21,6 +21,7 @@ import { StoryCard } from '@/features/stories/components/story-card';
 import { useResponsive } from '@/hooks/use-responsive';
 import { useI18n } from '@/i18n';
 import { colors, radius, spacing } from '@/theme/tokens';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 export default function MyStoriesScreen() {
   const { t } = useI18n();
@@ -48,6 +49,7 @@ export default function MyStoriesScreen() {
         <FlatList
           data={stories.data}
           keyExtractor={(item) => item.public_id}
+          {...LIST_PERF}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ alignItems: 'center', paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.md, flexGrow: 1 }}
           refreshControl={<BrandRefreshControl refreshing={stories.isRefetching} onRefresh={stories.refetch} />}

@@ -18,6 +18,7 @@ import { useMedals } from '@/hooks/use-medals';
 import { useI18n } from '@/i18n';
 import { colors, spacing } from '@/theme/tokens';
 import type { Medal } from '@/types/models';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 const NAV_HEIGHT = 52;
 
@@ -52,6 +53,7 @@ export default function MedalsScreen() {
         scrollEventThrottle={16}
         data={isPending || isError ? [] : medals}
         keyExtractor={(item) => String(item.id)}
+        {...LIST_PERF}
         numColumns={2}
         ListHeaderComponent={header}
         columnWrapperStyle={{ gap: spacing.sm, paddingHorizontal: spacing.lg }}

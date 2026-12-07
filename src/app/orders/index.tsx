@@ -19,6 +19,7 @@ import { colors, fontFamily, radius, shadows, spacing } from '@/theme/tokens';
 import type { Order } from '@/types/models';
 import { formatLongDate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 const TONE_COLOR = { gold: colors.accent, success: colors.success, destructive: colors.destructive, muted: colors.muted } as const;
 
@@ -45,6 +46,7 @@ export default function OrdersScreen() {
         <FlatList
           data={orders}
           keyExtractor={(item) => item.uuid}
+          {...LIST_PERF}
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.sm, flexGrow: 1 }}
           refreshControl={<BrandRefreshControl refreshing={isRefetching} onRefresh={refetch} />}
           onEndReachedThreshold={0.4}

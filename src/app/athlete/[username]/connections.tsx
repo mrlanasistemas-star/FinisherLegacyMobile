@@ -15,6 +15,7 @@ import { useConnections } from '@/hooks/use-social';
 import { colors, spacing } from '@/theme/tokens';
 import type { AthleteSummary } from '@/types/social';
 import { useI18n } from '@/i18n';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 type Kind = 'followers' | 'following';
 
@@ -53,6 +54,7 @@ export default function ConnectionsScreen() {
         <FlatList
           data={rows}
           keyExtractor={(item) => item.username ?? item.name}
+          {...LIST_PERF}
           renderItem={({ item }) => <AthleteRow athlete={item} />}
           contentContainerStyle={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, flexGrow: 1 }}
           refreshControl={<BrandRefreshControl refreshing={list.isRefetching} onRefresh={list.refetch} />}

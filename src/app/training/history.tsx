@@ -21,6 +21,7 @@ import { flattenWorkouts, useRefreshOnSync, useWorkoutHistory } from '@/features
 import { useWorkoutOutbox } from '@/features/training/workout/workout-outbox';
 import { useI18n } from '@/i18n';
 import { colors, radius, spacing } from '@/theme/tokens';
+import { LIST_PERF } from '@/components/ui/list-perf';
 
 type Filter = 'all' | 'live' | 'manual';
 
@@ -65,6 +66,7 @@ export default function WorkoutHistoryScreen() {
       <FlatList
         data={rows}
         keyExtractor={(row) => row.key}
+        {...LIST_PERF}
         contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.sm }}
         ListHeaderComponent={
           <View style={{ gap: spacing.md, marginBottom: spacing.xs }}>
