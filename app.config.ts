@@ -95,6 +95,31 @@ const STORE_PLUGINS: PluginEntry[] = [
   // "In-App Purchase" capability, which EAS enables from the bundle id.
   // Backend: docs/renovacion/compras-dentro-de-app.md.
   'expo-iap',
+  // Native build settings. Android release builds (preview APK and
+  // production AAB) run R8: code minification + unused-resource shrinking,
+  // which makes the Play download smaller. Expo modules, React Native and
+  // Play Billing ship their own consumer ProGuard rules; the keep rules
+  // below cover the two native modules that don't (NFC manager, expo-iap /
+  // OpenIAP), so nothing they reach by reflection or JNI is stripped.
+  // Verify every release on the preview APK first (NFC, purchase sheet,
+  // push, live tracking) — docs/store/google-play.md.
+  // targetSdk/compileSdk are NOT pinned: SDK 57 / RN 0.86 default to 36,
+  // above Google Play's minimum (API 35 for new apps and updates). JS
+  // engine: Hermes (the default; `jsEngine` is never set).
+  [
+    'expo-build-properties',
+    {
+      android: {
+        enableMinifyInReleaseBuilds: true,
+        enableShrinkResourcesInReleaseBuilds: true,
+        extraProguardRules: [
+          '-keep class community.revteltech.nfc.** { *; }',
+          '-keep class expo.modules.iap.** { *; }',
+          '-keep class dev.hyo.openiap.** { *; }',
+        ].join('\n'),
+      },
+    },
+  ],
 ];
 
 function pluginName(entry: unknown): string | null {
