@@ -26,6 +26,9 @@ import { colors, motion, radius, spacing } from '@/theme/tokens';
 const NAV_HEIGHT = 52;
 const GRID_GAP = spacing.md;
 
+/** Same name, ignoring case, accents and spacing. */
+const sameName = (a: string, b: string) => a.trim().localeCompare(b.trim(), undefined, { sensitivity: 'base' }) === 0;
+
 /**
  * One Finisher Legacy Tag collection (`GET /store/collections/{slug}`):
  * the drawn tag (chips switch between its designs, the art crossfades),
@@ -53,7 +56,12 @@ export default function CollectionScreen() {
       if (now !== before) scheduleOnRN(setOverHero, now);
     },
   );
-  const designs = collection?.tag_designs ?? [];
+  // A design the server named after the collection ("Signature" — a product
+  // without its own design) is labeled with the design it draws ("Carmesí").
+  const designs = useMemo(
+    () => (collection?.tag_designs ?? []).map((d) => (collection && sameName(d.name, collection.name) ? { ...d, name: tagFaceFrom(d.design).designName } : d)),
+    [collection],
+  );
   const selected = designs.find((d) => d.slug === designSlug) ?? designs[0] ?? null;
   const design = selected?.design ?? collection?.tag_design ?? null;
   const face = useMemo(

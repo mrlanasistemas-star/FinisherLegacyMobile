@@ -1,6 +1,6 @@
 import { Smartphone, Sparkles } from 'lucide-react-native';
 import { Fragment, useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeIn, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
@@ -77,16 +77,12 @@ export function DesignChips<T extends string>({ options, value, onChange, label 
       <AppText variant="caption" tone="muted">
         {label}
       </AppText>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -spacing.lg }}
-        contentContainerStyle={{ gap: spacing.xs, paddingHorizontal: spacing.lg }}
-        accessibilityRole="tablist">
+      {/* Wraps instead of scrolling: every design stays visible, none is cut at the edge. */}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }} accessibilityRole="tablist">
         {options.map((option) => (
           <Chip key={option.value} label={option.label} selected={option.value === value} disabled={option.disabled} onPress={() => onChange(option.value)} />
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 }
