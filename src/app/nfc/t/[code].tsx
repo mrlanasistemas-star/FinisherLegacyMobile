@@ -38,6 +38,9 @@ export default function TagScreen() {
   const tag = query.data;
   const storyUrl = ownUrl(tag?.story_url);
   const design = tag?.tag?.design;
+  // Someone else's piece with no public story (e.g. a Tarjeta de ánimo): the
+  // web page of the chip knows where it leads (send cheer, public profile…).
+  const webTagUrl = tag && !storyUrl && !tag.can_activate && !tag.owned_by_me && tag.status === 'taken' ? `${webOrigin.scheme}://${webOrigin.host}/t/${tag.code}` : null;
 
   function close() {
     if (router.canGoBack()) router.back();
@@ -64,9 +67,12 @@ export default function TagScreen() {
         tag ? (
           <>
             {storyUrl ? <StepButton label={t('Ver historia')} onPress={() => WebBrowser.openBrowserAsync(storyUrl)} /> : null}
+            {webTagUrl ? <StepButton label={t('Abrir')} onPress={() => WebBrowser.openBrowserAsync(webTagUrl)} /> : null}
             {tag.can_activate ? <StepButton label={t('Activar mi Finisher Legacy')} variant={storyUrl ? 'secondary' : 'primary'} onPress={activate} /> : null}
             {tag.owned_by_me ? <StepButton label={t('Ir a mi Legacy')} variant="plain" onPress={() => router.replace('/legacy')} /> : null}
           </>
+        ) : notFound ? (
+          <StepButton label={t('Cerrar')} variant="secondary" onPress={close} />
         ) : query.isError ? (
           <StepButton label={t('Reintentar')} variant="secondary" onPress={() => query.refetch()} />
         ) : null
