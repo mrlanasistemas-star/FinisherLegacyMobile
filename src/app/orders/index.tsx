@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronRight, Receipt } from 'lucide-react-native';
 import { useMemo } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BrandRefreshControl } from '@/components/motion/brand-refresh-control';
@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { StaggerItem } from '@/components/motion/reveal';
-import { SkeletonRow } from '@/components/skeleton';
+import { SkeletonOrderRow } from '@/components/skeleton';
 import { TopBar } from '@/components/ui/top-bar';
 import { paymentStateLabel } from '@/features/commerce/order-timeline';
 import { useOrders } from '@/hooks/use-orders';
@@ -35,10 +35,10 @@ export default function OrdersScreen() {
       </View>
 
       {isPending ? (
-        <View style={{ gap: spacing.md, padding: spacing.lg }}>
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
+        <View style={{ gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.xs }}>
+          {[0, 1, 2, 3, 4].map((row) => (
+            <SkeletonOrderRow key={row} />
+          ))}
         </View>
       ) : isError ? (
         <ErrorState error={error} message={t('No pudimos cargar tus pedidos.')} onRetry={refetch} />
@@ -51,7 +51,7 @@ export default function OrdersScreen() {
           refreshControl={<BrandRefreshControl refreshing={isRefetching} onRefresh={refetch} />}
           onEndReachedThreshold={0.4}
           onEndReached={() => hasNextPage && !isFetchingNextPage && fetchNextPage()}
-          ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={colors.accent} style={{ marginVertical: spacing.md }} /> : null}
+          ListFooterComponent={isFetchingNextPage ? <SkeletonOrderRow /> : null}
           renderItem={({ item, index }) => (
             <StaggerItem index={index}>
               <OrderRow order={item} />

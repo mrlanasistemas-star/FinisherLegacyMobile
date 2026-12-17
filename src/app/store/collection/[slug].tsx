@@ -12,7 +12,7 @@ import { ErrorState } from '@/components/error-state';
 import { BrandRefreshControl } from '@/components/motion/brand-refresh-control';
 import { StaggerItem } from '@/components/motion/reveal';
 import { ScrollHeader, useParallax, useScrollY } from '@/components/motion/scroll-header';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonProductGrid } from '@/components/skeleton';
 import { IconButton } from '@/components/ui/icon-button';
 import { SectionHeader } from '@/components/ui/section-header';
 import { StoreProductTile } from '@/features/commerce/components/store-product-tile';
@@ -76,10 +76,7 @@ export default function CollectionScreen() {
         <View style={{ padding: spacing.lg, gap: spacing.sm }}>
           <Skeleton height={14} width="30%" />
           <Skeleton height={28} width="70%" />
-          <View style={{ flexDirection: 'row', gap: GRID_GAP, marginTop: spacing.md }}>
-            <Skeleton height={200} radius={16} style={{ flex: 1 }} />
-            <Skeleton height={200} radius={16} style={{ flex: 1 }} />
-          </View>
+          <SkeletonProductGrid rows={1} gap={GRID_GAP} style={{ marginTop: spacing.md }} />
         </View>
       </View>
     );

@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppError } from '@/api/errors';
 import { AppButton } from '@/components/app-button';
+import { BrandRefreshControl } from '@/components/motion/brand-refresh-control';
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { AppText } from '@/components/app-text';
 import { Card } from '@/components/card';
@@ -62,7 +63,7 @@ export default function MyEventDetailScreen() {
   const parsedParticipantId = Number(participantIdParam);
   const participantId = Number.isFinite(parsedParticipantId) ? parsedParticipantId : null;
 
-  const { data, isPending, isError, error, refetch } = useEventParticipant(participantId);
+  const { data, isPending, isError, error, refetch, isRefetching } = useEventParticipant(participantId);
   const insets = useSafeAreaInsets();
   const { scrollY, onScroll } = useScrollY();
   const media = useEventMedia(participantId);
@@ -196,6 +197,7 @@ export default function MyEventDetailScreen() {
         onScroll={onScroll}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
+        refreshControl={<BrandRefreshControl refreshing={isRefetching} onRefresh={refetch} progressViewOffset={insets.top + 52} />}
         contentContainerStyle={{ paddingTop: insets.top + 52, paddingBottom: insets.bottom + spacing.xl }}>
       <View style={{ paddingHorizontal: spacing.lg, gap: spacing.xl }}>
         <Reveal style={{ gap: spacing.xs }}>

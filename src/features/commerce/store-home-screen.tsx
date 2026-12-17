@@ -13,7 +13,7 @@ import { BrandRefreshControl } from '@/components/motion/brand-refresh-control';
 import { Reveal, StaggerItem } from '@/components/motion/reveal';
 import { ScrollHeader, useScrollY } from '@/components/motion/scroll-header';
 import { ProfileAvatarButton } from '@/components/ui/profile-avatar-button';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonProductGrid } from '@/components/skeleton';
 import { Chip } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -258,10 +258,7 @@ function StoreSkeleton({ top }: { top: number }) {
       <Skeleton width="80%" height={16} />
       <Skeleton height={48} radius={14} />
       <CarouselSkeleton />
-      <View style={{ flexDirection: 'row', gap: GRID_GAP }}>
-        <Skeleton height={200} radius={16} style={{ flex: 1 }} />
-        <Skeleton height={200} radius={16} style={{ flex: 1 }} />
-      </View>
+      <SkeletonProductGrid rows={1} gap={GRID_GAP} />
     </View>
   );
 }

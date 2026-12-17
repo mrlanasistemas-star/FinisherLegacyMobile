@@ -20,7 +20,7 @@ import { PressableScale } from '@/components/motion/pressable-scale';
 import { Reveal } from '@/components/motion/reveal';
 import { ScrollHeader, useScrollY } from '@/components/motion/scroll-header';
 import { ProductCard } from '@/components/product-card';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonRow } from '@/components/skeleton';
 import { Avatar } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/icon-button';
 import { SectionHeader } from '@/components/ui/section-header';
@@ -187,9 +187,9 @@ export default function HomeScreen() {
           <View>
             <SectionHeader title={t('Tu comunidad')} actionLabel={t('Ver todo')} onAction={() => router.navigate('/explore')} />
             {feed.isPending && !feed.data ? (
-              <View style={{ gap: spacing.sm }}>
-                <Skeleton height={56} />
-                <Skeleton height={56} />
+              <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.hairline }}>
+                <SkeletonRow />
+                <SkeletonRow />
               </View>
             ) : recentMoments.length > 0 ? (
               <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.hairline, ...shadows.soft }}>

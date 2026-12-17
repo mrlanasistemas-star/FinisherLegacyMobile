@@ -12,7 +12,7 @@ import { StaggerItem } from '@/components/motion/reveal';
 import { AppText } from '@/components/app-text';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
-import { Skeleton } from '@/components/skeleton';
+import { Skeleton, SkeletonRow } from '@/components/skeleton';
 import { IconButton } from '@/components/ui/icon-button';
 import { TopBar } from '@/components/ui/top-bar';
 import { PushPrimerCard } from '@/components/home/push-primer-card';
@@ -91,10 +91,11 @@ export default function NotificationsScreen() {
       </View>
 
       {isPending ? (
-        <View style={{ gap: spacing.md, padding: spacing.lg }}>
-          <Skeleton height={56} />
-          <Skeleton height={56} />
-          <Skeleton height={56} />
+        <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.xxs }}>
+          <Skeleton width={64} height={11} style={{ marginBottom: spacing.xs }} />
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <SkeletonRow key={row} />
+          ))}
         </View>
       ) : isError ? (
         <ErrorState error={error} message={t('No pudimos cargar tus notificaciones.')} onRetry={refetch} />
@@ -123,7 +124,7 @@ export default function NotificationsScreen() {
               <PushPrimerCard message={t('Recibe estos avisos aunque no tengas la app abierta.')} />
             </View>
           }
-          ListFooterComponent={isFetchingNextPage ? <Skeleton height={56} style={{ margin: spacing.lg }} /> : null}
+          ListFooterComponent={isFetchingNextPage ? <SkeletonRow style={{ marginHorizontal: spacing.lg }} /> : null}
           ListEmptyComponent={
             <EmptyState
               icon={Bell}

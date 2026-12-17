@@ -136,22 +136,19 @@ export function SkeletonCartRow({ thumbWidth = 76, thumbHeight = 92, style }: { 
   );
 }
 
-/** "Mis pedidos" row placeholder: order number + date, status pill, total. */
+/** "Mis pedidos" row placeholder: order number, date · items, status dot, total. */
 export function SkeletonOrderRow({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[cardFrame, { padding: spacing.md, gap: spacing.sm }, style]}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Skeleton width="42%" height={15} />
-        <Skeleton width={76} height={22} radius={11} />
-      </View>
-      <View style={{ flexDirection: 'row', gap: spacing.xs }}>
-        <Skeleton width={40} height={48} radius={10} />
-        <Skeleton width={40} height={48} radius={10} />
-        <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', gap: 6 }}>
-          <Skeleton width="38%" height={11} />
-          <Skeleton width="30%" height={15} />
+    <View style={[cardFrame, { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md }, style]}>
+      <View style={{ flex: 1, gap: 8 }}>
+        <Skeleton width="38%" height={15} />
+        <Skeleton width="62%" height={12} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Skeleton width={7} height={7} radius={4} />
+          <Skeleton width="28%" height={12} />
         </View>
       </View>
+      <Skeleton width={72} height={16} />
     </View>
   );
 }
