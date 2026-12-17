@@ -2,6 +2,7 @@ import { AppError } from '@/api/errors';
 import { t } from '@/i18n';
 import type { ActivationConfirm, ActivationStart, PendingActivation } from '@/schemas/activation';
 
+import type { LinkPayload } from './link-mode';
 import { describeContent, encodeUriMessage, type ForeignContentKind } from './ndef';
 import { classifyNfcError, failureReason, NfcFlowError, type ActivationFailure } from './nfc-errors';
 import type { NfcDriver, TagSnapshot } from './nfc-driver';
@@ -26,8 +27,10 @@ import { extractFlTagCode, isAllowedWriteUrl, normalizeTagCode, sameUrl, type We
 export type SessionProgress = 'waiting' | 'detected' | 'authorizing' | 'writing' | 'verifying' | 'confirming';
 
 export interface ActivationApi {
-  start(input: { activation_code?: string; tag_code?: string; nfc_uid?: string; platform: 'android' | 'ios'; purpose?: 'story' | 'cheer'; cheer_link_uuid?: string }): Promise<ActivationStart>;
-  confirm(intentId: string, input: { nfc_uid?: string; written_url: string }): Promise<ActivationConfirm>;
+  start(
+    input: { activation_code?: string; tag_code?: string; nfc_uid?: string; platform: 'android' | 'ios'; purpose?: 'story' | 'cheer'; cheer_link_uuid?: string } & Partial<LinkPayload>,
+  ): Promise<ActivationStart>;
+  confirm(intentId: string, input: { nfc_uid?: string; written_url: string } & Partial<LinkPayload>): Promise<ActivationConfirm>;
   fail(intentId: string, reason: string): Promise<void>;
 }
 
@@ -51,6 +54,8 @@ export interface ActivationRequest {
   overwriteConsent?: OverwriteConsent | null;
   /** Tarjeta de ánimo NFC: the server binds the card to this link of mine on confirm. */
   cheerLinkUuid?: string | null;
+  /** Linked card: new memory, one of mine, an invite or my profile (+ who it is for). */
+  link?: LinkPayload | null;
 }
 
 export interface ForeignSummary {
@@ -160,6 +165,7 @@ async function confirmWith(deps: ActivationDeps, pending: PendingActivation): Pr
     const result = await deps.api.confirm(pending.intent_id, {
       nfc_uid: pending.nfc_uid ?? undefined,
       written_url: pending.write_url,
+      ...(pending.link ?? {}),
     });
     await deps.pending.clear();
     return { type: 'activated', result };
@@ -250,6 +256,8 @@ export async function runActivation(deps: ActivationDeps, request: ActivationReq
         platform: driver.platform,
         // Only sent for a cheer card, so story activations keep the exact old body.
         ...(request.cheerLinkUuid ? { purpose: 'cheer' as const, cheer_link_uuid: request.cheerLinkUuid } : {}),
+        // Linked-card choice (story cards only); absent → the backend's default (a new memory).
+        ...(!request.cheerLinkUuid && request.link ? request.link : {}),
       });
     } catch (error) {
       const failure = appErrorToFailure(error);
@@ -290,6 +298,7 @@ export async function runActivation(deps: ActivationDeps, request: ActivationReq
       nfc_uid: snapshot.uid,
       phase: 'authorized',
       saved_at: (deps.now?.() ?? new Date()).toISOString(),
+      ...(!request.cheerLinkUuid && request.link ? { link: request.link } : {}),
     };
     await deps.pending.save(pending);
 

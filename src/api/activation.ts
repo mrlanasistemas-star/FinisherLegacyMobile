@@ -9,6 +9,7 @@ import {
   type ActivationStart,
   type TagLookup,
 } from '@/schemas/activation';
+import type { LinkPayload } from '@/features/nfc/link-mode';
 import { t } from '@/i18n';
 
 /**
@@ -29,6 +30,11 @@ export interface ActivationStartInput {
   /** `cheer` activates a Tarjeta de ánimo NFC bound to `cheer_link_uuid` (one of my links). */
   purpose?: 'story' | 'cheer';
   cheer_link_uuid?: string;
+  /** Linked card (tarjeta encadenada): `new` · `link_story` · `link_invite` · `link_profile`. */
+  mode?: LinkPayload['mode'];
+  story_public_id?: string;
+  invite_token?: string;
+  holder_name?: string;
 }
 
 const accept2xxOr422 = (status: number) => (status >= 200 && status < 300) || status === 422;
@@ -72,7 +78,7 @@ export async function startActivation(input: ActivationStartInput): Promise<Acti
   }
 }
 
-export async function confirmActivation(intentId: string, input: { nfc_uid?: string; written_url: string }): Promise<ActivationConfirm> {
+export async function confirmActivation(intentId: string, input: { nfc_uid?: string; written_url: string } & Partial<LinkPayload>): Promise<ActivationConfirm> {
   try {
     const response = await apiClient.post(`tags/activation/${encodeURIComponent(intentId)}/confirm`, input, { validateStatus: accept2xxOr422 });
     if (response.status === 422) throw businessError(422, response.data);

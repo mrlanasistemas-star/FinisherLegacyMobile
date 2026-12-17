@@ -313,3 +313,41 @@ describe('readTagOnce', () => {
     expect(calls.some((c) => c.startsWith('write'))).toBe(false);
   });
 });
+
+describe('linked cards (tarjetas encadenadas)', () => {
+  const link = { mode: 'link_story' as const, story_public_id: 'st_1', holder_name: 'Papá' };
+
+  it('sends the link choice with start and confirm, and keeps it in the pending intent', async () => {
+    const { driver } = fakeDriver();
+    const api = fakeApi();
+    const store = createMemoryPendingStore();
+    let saved: unknown = null;
+    const spy = { ...store, save: async (p: Parameters<typeof store.save>[0]) => {
+      saved = p;
+      await store.save(p);
+    } };
+    const outcome = await runActivation({ ...deps(driver, api), pending: spy }, { activationCode: CODE, link });
+    expect(outcome.type).toBe('activated');
+    expect(api.start).toHaveBeenCalledWith(expect.objectContaining(link));
+    expect(api.confirm).toHaveBeenCalledWith('int-1', expect.objectContaining({ written_url: WRITE_URL, ...link }));
+    expect(saved).toEqual(expect.objectContaining({ link }));
+  });
+
+  it('a chip that already carries THIS card URL is a success, not a duplicate', async () => {
+    const { driver, calls } = fakeDriver({ records: [uriRecord(WRITE_URL)] });
+    const api = fakeApi();
+    const outcome = await runActivation(deps(driver, api), { activationCode: CODE, link });
+    expect(outcome.type).toBe('activated');
+    expect(calls.some((c) => c.startsWith('write'))).toBe(false);
+    expect(api.start).toHaveBeenCalledWith(expect.objectContaining({ tag_code: CODE, mode: 'link_story' }));
+  });
+
+  it('a cheer card never sends the link fields', async () => {
+    const { driver } = fakeDriver();
+    const api = fakeApi();
+    await runActivation(deps(driver, api), { activationCode: CODE, cheerLinkUuid: 'cl-1', link });
+    const body = (api.start as jest.Mock).mock.calls[0][0] as Record<string, unknown>;
+    expect(body.mode).toBeUndefined();
+    expect(body.purpose).toBe('cheer');
+  });
+});

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Check } from 'lucide-react-native';
+import { Check, Link2 } from 'lucide-react-native';
 import { useEffect } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
@@ -30,7 +30,20 @@ function formatCode(code: string): string {
 export default function ActivationSuccessScreen() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { tagCode = '', storyUrl, editUrl, storyId, cheerTitle } = useLocalSearchParams<{ tagCode?: string; storyUrl?: string; editUrl?: string; storyId?: string; cheerTitle?: string }>();
+  const { tagCode = '', storyUrl, editUrl, storyId, cheerTitle, linked, linkedTitle, holder, athlete } = useLocalSearchParams<{
+    tagCode?: string;
+    storyUrl?: string;
+    editUrl?: string;
+    storyId?: string;
+    cheerTitle?: string;
+    /** Linked card: `story` (one memory, several cards) or `profile`. */
+    linked?: string;
+    linkedTitle?: string;
+    holder?: string;
+    athlete?: string;
+  }>();
+  const linkedTo = linked === 'story' || linked === 'profile' ? linked : null;
+  const athleteSlug = athlete && /^[A-Za-z0-9_.-]+$/.test(athlete) ? athlete : null;
   // Tarjeta de ánimo NFC: no story — it opens the cheer link it was bound to.
   const cheerCard = cheerTitle !== undefined && !storyId;
   const completeUrl = ownUrl(editUrl) ?? ownUrl(storyUrl);
@@ -63,13 +76,23 @@ export default function ActivationSuccessScreen() {
 
         <Animated.View entering={FadeInDown.delay(180).springify().damping(20)} style={{ gap: spacing.sm, alignItems: 'center' }}>
           <AppText variant="label" style={{ color: colors.accent, letterSpacing: 2.5 }}>
-            {cheerCard ? t('ACTIVADA') : t('ACTIVADO')}
+            {cheerCard ? t('ACTIVADA') : linkedTo ? t('ENCADENADA') : t('ACTIVADO')}
           </AppText>
           <AppText variant="title" align="center" accessibilityRole="header">
-            {cheerCard ? t('Tu Tarjeta de ánimo está lista') : t('Tu Finisher Legacy ya es tuyo')}
+            {cheerCard ? t('Tu Tarjeta de ánimo está lista') : linkedTo ? linkedHeadline(t, linkedTo, linkedTitle, holder) : t('Tu Finisher Legacy ya es tuyo')}
           </AppText>
+          {linkedTo ? (
+            <Animated.View entering={ZoomIn.delay(320).springify().damping(16)} style={styles.linkChip}>
+              <Link2 size={14} color={colors.accent} strokeWidth={2.2} />
+              <AppText variant="caption" style={{ color: colors.foreground }} numberOfLines={1}>
+                {t('Vínculo permanente')}
+              </AppText>
+            </Animated.View>
+          ) : null}
           <AppText variant="body" tone="muted" align="center">
-            {cheerCard
+            {linkedTo
+              ? t('Cada vez que alguien acerque esta tarjeta a su teléfono abrirá lo mismo que tus otras tarjetas. Puedes ver todas en tu recuerdo, en Tarjetas encadenadas.')
+              : cheerCard
               ? cheerTitle
                 ? t('Ahora abre «{title}». Quien la acerque a su celular podrá dejarte un mensaje de voz, sin cuenta ni app.', { title: cheerTitle })
                 : t('Quien la acerque a su celular podrá dejarte un mensaje de voz, sin cuenta ni app.')
@@ -88,8 +111,13 @@ export default function ActivationSuccessScreen() {
           <StepButton label={t('Ver mis tarjetas')} onPress={() => router.replace('/training/share' as Href)} />
         ) : (
           <>
-            {nativeStory || completeUrl ? <StepButton label={t('Completar mi recuerdo')} onPress={completeStory} /> : null}
-            <StepButton label={t('Ir a mi Legacy')} variant={nativeStory || completeUrl ? 'plain' : 'primary'} onPress={() => router.replace('/legacy')} />
+            {linkedTo === 'story' && nativeStory ? (
+              <StepButton label={t('Ver el recuerdo')} onPress={() => router.replace(`/stories/${nativeStory}` as Href)} />
+            ) : linkedTo === 'profile' && athleteSlug ? (
+              <StepButton label={t('Ver mi perfil')} onPress={() => router.replace(`/athlete/${athleteSlug}` as Href)} />
+            ) : null}
+            {!linkedTo && (nativeStory || completeUrl) ? <StepButton label={t('Completar mi recuerdo')} onPress={completeStory} /> : null}
+            <StepButton label={t('Ir a mi Legacy')} variant={nativeStory || completeUrl || (linkedTo === 'profile' && athleteSlug) ? 'plain' : 'primary'} onPress={() => router.replace('/legacy')} />
           </>
         )}
       </View>
@@ -97,7 +125,25 @@ export default function ActivationSuccessScreen() {
   );
 }
 
+/** "Tarjeta encadenada a {story} · para {holder}" — whole sentences per case so each translates naturally. */
+function linkedHeadline(t: ReturnType<typeof useI18n>['t'], to: 'story' | 'profile', title: string | undefined, holder: string | undefined): string {
+  const who = holder?.trim();
+  const story = title?.trim();
+  if (to === 'profile') return who ? t('Tarjeta encadenada a tu perfil · para {holder}', { holder: who }) : t('Tarjeta encadenada a tu perfil');
+  if (story) return who ? t('Tarjeta encadenada a {story} · para {holder}', { story, holder: who }) : t('Tarjeta encadenada a {story}', { story });
+  return who ? t('Tarjeta encadenada al recuerdo · para {holder}', { holder: who }) : t('Tarjeta encadenada al recuerdo');
+}
+
 const styles = StyleSheet.create({
+  linkChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.sm,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.goldWash,
+  },
   root: { flex: 1, backgroundColor: colors.background },
   scroll: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.xl, gap: spacing.lg },
   hero: { height: 220, alignItems: 'center', justifyContent: 'center' },

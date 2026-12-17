@@ -16,7 +16,8 @@ import { AndroidConfig, withAndroidStyles, type ConfigPlugin } from 'expo/config
  * Universal links / App Links: the domain comes from EXPO_PUBLIC_WEB_URL
  * (default production). `https://<domain>/n/{token}`, `/t/{code}`, the
  * password-reset link `/reset-password/{token}`, the live-tracking link
- * `/live/{token}` and the family invite `/familia/invitacion/{token}` open the
+ * `/live/{token}`, the family invite `/familia/invitacion/{token}` and the
+ * linked-card invite `/encadenar/{token}` open the
  * app when installed, the web otherwise (same list as the backend's
  * config/nfc.php `app.paths`). `/animo/{token}` (cheers) stays web-only: it is
  * meant for people without the app. The web serves
@@ -244,6 +245,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
             // Public live-tracking link and family invite link (docs/renovacion/familia.md, backend).
             { scheme: 'https', host: domain, pathPrefix: '/live/' },
             { scheme: 'https', host: domain, pathPrefix: '/familia/invitacion/' },
+            // Linked-card invite ("encadenar mi tarjeta a tu recuerdo").
+            { scheme: 'https', host: domain, pathPrefix: '/encadenar/' },
           ],
           category: ['BROWSABLE', 'DEFAULT'],
         },

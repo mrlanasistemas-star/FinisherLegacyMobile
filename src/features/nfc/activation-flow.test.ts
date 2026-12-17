@@ -116,3 +116,22 @@ describe('uid helpers', () => {
     expect(uidsDiffer(null, 'B')).toBe(false);
   });
 });
+
+describe('linked-card step', () => {
+  it('story cards go code → link → approach, and back returns to the link step', () => {
+    let s = at(initialWizardState(true, 'ABCDEFGHJKMN'), { type: 'code_submitted', chooseLink: true });
+    expect(s.step).toBe('link');
+    expect(stepperIndex(s.step)).toBe(1);
+    s = at(s, { type: 'link_submitted' });
+    expect(s.step).toBe('approach');
+    s = at(s, { type: 'back' });
+    expect(s.step).toBe('link');
+    expect(at(s, { type: 'back' }).step).toBe('code');
+  });
+
+  it('cheer cards skip the link step', () => {
+    const s = at(initialWizardState(true, 'ABCDEFGHJKMN'), { type: 'code_submitted' }, { type: 'back' });
+    expect(s.step).toBe('code');
+  });
+});
+

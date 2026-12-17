@@ -38,6 +38,7 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { ProtectToggle } from '@/features/content-pin/protect-toggle';
 import { isContentLockedError } from '@/features/content-pin/use-content-pin';
 import { useStory } from '@/features/iap/use-photo-expansion';
+import { LinkedCardsSection } from '@/features/stories/components/linked-cards-section';
 import { MediaTile } from '@/features/stories/components/media-tile';
 import { hasRaceData, RaceDataCard } from '@/features/stories/components/race-data-card';
 import { StoryViewer } from '@/features/stories/components/story-viewer';
@@ -392,6 +393,9 @@ export default function StoryScreen() {
                 ))}
               </View>
             ) : null}
+
+            {/* Linked cards: several NFC cards of this medal open this memory */}
+            {isOwner ? <LinkedCardsSection publicId={publicId} title={title} /> : null}
 
             {/* Voice */}
             {voice || voiceUrl ? <VoicePlayer url={voiceUrl} durationSeconds={voice?.duration_seconds} processing={voice?.status === 'processing'} /> : null}

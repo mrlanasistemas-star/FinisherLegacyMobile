@@ -13,6 +13,7 @@
  *   https://finisherlegacy.com/events/<s>  → /events/<s>
  *   https://finisherlegacy.com/n/<token>   → /nfc/<token>   (legacy plate NFC tap)
  *   https://finisherlegacy.com/t/<code>    → /nfc/t/<code>  (Finisher Legacy Tag NFC tap)
+ *   https://finisherlegacy.com/encadenar/<token> → /activate/invite/<token> (link my card to someone's memory)
  *   https://finisherlegacy.com/reset-password/<token>?email=… → /reset-password?token=…&email=…
  *   finisherlegacy://checkout/return?order=<uuid> → /orders/<uuid> (in-app checkout closed;
  *                                            +native-intent stays put instead while the checkout screen waits)
@@ -67,6 +68,10 @@ export function mapIncomingPath(raw: string): string | null {
   // Public live-tracking link `/live/{token}` — same path in the app.
   const live = path.match(/^\/live\/([A-Za-z0-9]{20,128})\/?(?:\?.*)?$/);
   if (live) return `/live/${live[1]}`;
+
+  // Linked-card invite (`/encadenar/{token}`, shared by WhatsApp) → invite landing, then activation.
+  const linkInvite = path.match(/^\/(?:encadenar|activate\/invite)\/([A-Za-z0-9_-]{6,128})\/?(?:\?.*)?$/);
+  if (linkInvite) return `/activate/invite/${linkInvite[1]}`;
 
   // Finisher Legacy Tag URL written at activation: `/t/{code}` → `/nfc/t/{code}`.
   const tag = path.match(/^\/t\/([A-Za-z0-9-]{8,24})\/?(?:\?.*)?$/);

@@ -81,4 +81,9 @@ describe('mapIncomingPath', () => {
     expect(mapIncomingPath('/legacy/ABC123')).toBe('/legacy/ABC123');
     expect(mapIncomingPath('/something-else')).toBe('/something-else');
   });
+
+  it('opens a linked-card invite in the app', () => {
+    expect(mapIncomingPath('https://finisherlegacy.com/encadenar/AbC123xyz_')).toBe('/activate/invite/AbC123xyz_');
+    expect(mapIncomingPath('finisherlegacy://encadenar/AbC123xyz')).toBe('/activate/invite/AbC123xyz');
+  });
 });

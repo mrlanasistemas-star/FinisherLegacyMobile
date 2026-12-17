@@ -8,6 +8,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { AppText } from '@/components/app-text';
 import { ActivationProgress } from '@/components/nfc/activation-progress';
 import { ActivationShell } from '@/components/nfc/activation-shell';
+import { LinkChoiceStep } from '@/components/nfc/link-choice-step';
 import { StepButton } from '@/components/nfc/step-button';
 import { TapIllustration, type TapPhase } from '@/components/nfc/tap-illustration';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -15,6 +16,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { failureCopy, progressCopy } from '@/features/nfc/activation-copy';
 import { activationCodeForApi, initialWizardState, stepperIndex, stepperLabels, wizardReducer, type WizardAction, type WizardState } from '@/features/nfc/activation-flow';
 import { isActivationBusy } from '@/features/nfc/activation-session';
+import { cleanHolderName, initialLinkChoice, isLinkingMode, linkChoiceProblem, linkPayload, type LinkChoice, type LinkChoiceProblem } from '@/features/nfc/link-mode';
 import { nativeNfcDriver } from '@/features/nfc/nfc-driver';
 import { securePendingActivationStore } from '@/features/nfc/pending-activation';
 import { useActivationRunner, webOrigin } from '@/features/nfc/use-activation';
@@ -57,7 +59,7 @@ interface CheerChoice {
  */
 export default function ActivateScreen() {
   const { t } = useI18n();
-  const params = useLocalSearchParams<{ code?: string }>();
+  const params = useLocalSearchParams<{ code?: string; invite?: string }>();
   const status = useAuthStore((s) => s.status);
   const authenticated = status === 'authenticated';
   const setPendingDeepLink = useUiStore((s) => s.setPendingDeepLink);
@@ -67,6 +69,25 @@ export default function ActivateScreen() {
   const [purpose, setPurpose] = useState<Purpose>('story');
   const [cheerLinkUuid, setCheerLinkUuid] = useState<string | null>(null);
   const cheer: CheerChoice = { purpose, setPurpose, linkUuid: cheerLinkUuid, setLinkUuid: setCheerLinkUuid };
+  // Linked cards: several cards of the same medal can open one memory.
+  const [linkChoice, setLinkChoice] = useState<LinkChoice>(() => initialLinkChoice(params.invite));
+  const [linkProblem, setLinkProblem] = useState<LinkChoiceProblem>(null);
+  const [confirmLink, setConfirmLink] = useState(false);
+  const link: LinkFlow = {
+    choice: linkChoice,
+    problem: linkProblem,
+    onChange: (next) => {
+      setLinkChoice(next);
+      setLinkProblem(null);
+    },
+    submit: () => {
+      const problem = linkChoiceProblem(linkChoice);
+      setLinkProblem(problem);
+      if (problem) return;
+      if (isLinkingMode(linkChoice.mode)) setConfirmLink(true);
+      else dispatch({ type: 'link_submitted' });
+    },
+  };
   const { run, retryConfirm } = useActivationRunner((progress) => dispatch({ type: 'progress', progress }));
   const running = useRef(false);
 
@@ -91,13 +112,24 @@ export default function ActivateScreen() {
     if (state.step !== 'done' || !state.result) return;
     const { result } = state;
     // A Tarjeta de ánimo has no story: the success screen names the link it opens.
+    const storyId = result.story?.public_id ?? result.story_public_id ?? result.link?.story_public_id ?? null;
+    const linked = !!result.link || (purpose === 'story' && isLinkingMode(linkChoice.mode));
+    const holder = result.link?.holder_name ?? cleanHolderName(linkChoice.holderName);
     const query = (
-      result.story
+      result.story || storyId || linked
         ? [
             ['tagCode', result.tag_code],
-            ['storyUrl', result.story.url],
-            ['editUrl', result.story.edit_url ?? ''],
-            ['storyId', result.story.public_id],
+            ['storyUrl', result.story?.url ?? ''],
+            ['editUrl', result.story?.edit_url ?? ''],
+            ['storyId', storyId ?? ''],
+            ...(linked
+              ? [
+                  ['linked', result.link?.type === 'athlete' || linkChoice.mode === 'link_profile' ? 'profile' : 'story'],
+                  ['linkedTitle', linkChoice.mode === 'link_story' ? (linkChoice.storyTitle ?? '') : ''],
+                  ['athlete', result.link?.athlete_slug ?? ''],
+                ]
+              : []),
+            ...(holder ? [['holder', holder]] : []),
           ]
         : [
             ['tagCode', result.tag_code],
@@ -107,7 +139,7 @@ export default function ActivateScreen() {
       .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
       .join('&');
     router.replace(`/activate/success?${query}` as Href);
-  }, [state]);
+  }, [state, purpose, linkChoice]);
 
   const startSession = useCallback(
     async (current: WizardState, consent: { uid: string | null } | null) => {
@@ -119,13 +151,14 @@ export default function ActivateScreen() {
           activationCode: activationCodeForApi(current),
           overwriteConsent: consent,
           cheerLinkUuid: purpose === 'cheer' ? cheerLinkUuid : null,
+          link: purpose === 'story' ? linkPayload(linkChoice) : null,
         });
         dispatch({ type: 'outcome', outcome });
       } finally {
         running.current = false;
       }
     },
-    [run, purpose, cheerLinkUuid],
+    [run, purpose, cheerLinkUuid, linkChoice],
   );
 
   const doRetryConfirm = useCallback(async () => {
@@ -152,7 +185,7 @@ export default function ActivateScreen() {
     router.push(screen);
   }
 
-  const backable = state.step === 'approach' || state.step === 'error' || state.step === 'consent';
+  const backable = state.step === 'approach' || state.step === 'error' || state.step === 'consent' || state.step === 'link';
 
   // Leaving the code step closes its keyboard; otherwise it lingers over the next
   // step (Acerca tu Finisher Legacy) and hides the content and the CTA.
@@ -190,9 +223,22 @@ export default function ActivateScreen() {
         title={t('Activar mi Finisher Legacy')}
         leading={leading}
         progress={<ActivationProgress labels={stepperLabels(t)} index={stepperIndex(state.step)} />}
-        footer={<Footer state={state} dispatch={dispatch} cheer={cheer} startSession={startSession} retryConfirm={doRetryConfirm} goToAuth={goToAuth} onOverwrite={() => setConfirmOverwrite(true)} />}>
-        <StepBody state={state} dispatch={dispatch} cheer={cheer} tapPhase={tapPhase} onSubmitCode={() => dispatch({ type: 'code_submitted' })} />
+        footer={<Footer state={state} dispatch={dispatch} cheer={cheer} link={link} startSession={startSession} retryConfirm={doRetryConfirm} goToAuth={goToAuth} onOverwrite={() => setConfirmOverwrite(true)} />}>
+        <StepBody state={state} dispatch={dispatch} cheer={cheer} link={link} tapPhase={tapPhase} onSubmitCode={() => dispatch({ type: 'code_submitted', chooseLink: purpose === 'story' })} />
       </ActivationShell>
+
+      <ConfirmDialog
+        visible={confirmLink}
+        title={linkChoice.mode === 'link_profile' ? t('¿Encadenar esta tarjeta a tu perfil?') : t('¿Encadenar esta tarjeta?')}
+        description={linkConfirmDescription(linkChoice, t)}
+        confirmLabel={t('Sí, encadenar')}
+        destructive={false}
+        onCancel={() => setConfirmLink(false)}
+        onConfirm={() => {
+          setConfirmLink(false);
+          dispatch({ type: 'link_submitted' });
+        }}
+      />
 
       <ConfirmDialog
         visible={confirmOverwrite}
@@ -209,6 +255,33 @@ export default function ActivateScreen() {
       />
     </>
   );
+}
+
+/** What the step "¿Qué abrirá esta tarjeta?" hands to the screen. */
+interface LinkFlow {
+  choice: LinkChoice;
+  problem: LinkChoiceProblem;
+  onChange: (next: LinkChoice) => void;
+  submit: () => void;
+}
+
+/** The link is permanent: said plainly before the write, one whole sentence per case. */
+function linkConfirmDescription(choice: LinkChoice, t: Translate): string {
+  const holder = cleanHolderName(choice.holderName);
+  if (choice.mode === 'link_profile') {
+    return holder
+      ? t('La tarjeta de {holder} abrirá tu perfil de atleta para siempre. Este vínculo no se puede cambiar después.', { holder })
+      : t('Esta tarjeta abrirá tu perfil de atleta para siempre. Este vínculo no se puede cambiar después.');
+  }
+  if (choice.mode === 'link_invite') {
+    return holder
+      ? t('La tarjeta de {holder} abrirá para siempre el recuerdo que te compartieron. Este vínculo no se puede cambiar después.', { holder })
+      : t('Esta tarjeta abrirá para siempre el recuerdo que te compartieron. Este vínculo no se puede cambiar después.');
+  }
+  const story = choice.storyTitle ?? t('tu recuerdo');
+  return holder
+    ? t('La tarjeta de {holder} abrirá «{story}» para siempre, igual que tus otras tarjetas de esta medalla. Este vínculo no se puede cambiar después.', { holder, story })
+    : t('Esta tarjeta abrirá «{story}» para siempre, igual que tus otras tarjetas de esta medalla. Este vínculo no se puede cambiar después.', { story });
 }
 
 /** One whole sentence per case (never glued pieces), so each one translates naturally. */
@@ -254,12 +327,14 @@ function StepBody({
   state,
   dispatch,
   cheer,
+  link,
   tapPhase,
   onSubmitCode,
 }: {
   state: WizardState;
   dispatch: Dispatch<WizardAction>;
   cheer: CheerChoice;
+  link: LinkFlow;
   tapPhase: TapPhase;
   onSubmitCode: () => void;
 }) {
@@ -281,6 +356,9 @@ function StepBody({
 
     case 'code':
       return <CodeStep state={state} dispatch={dispatch} cheer={cheer} onSubmit={onSubmitCode} />;
+
+    case 'link':
+      return <LinkChoiceStep choice={link.choice} onChange={link.onChange} problem={link.problem} />;
 
     case 'approach':
       return (
@@ -475,6 +553,7 @@ function Footer({
   state,
   dispatch,
   cheer,
+  link,
   startSession,
   retryConfirm,
   goToAuth,
@@ -483,6 +562,7 @@ function Footer({
   state: WizardState;
   dispatch: Dispatch<WizardAction>;
   cheer: CheerChoice;
+  link: LinkFlow;
   startSession: (state: WizardState, consent: { uid: string | null } | null) => void;
   retryConfirm: () => void;
   goToAuth: (screen: '/login' | '/register') => void;
@@ -502,11 +582,13 @@ function Footer({
       return (
         <StepButton
           label={t('Continuar')}
-          onPress={() => dispatch({ type: 'code_submitted' })}
+          onPress={() => dispatch({ type: 'code_submitted', chooseLink: cheer.purpose === 'story' })}
           // A Tarjeta de ánimo needs the link it will open before writing.
           disabled={state.code.replace(/-/g, '').length < 12 || (cheer.purpose === 'cheer' && !cheer.linkUuid)}
         />
       );
+    case 'link':
+      return <StepButton label={isLinkingMode(link.choice.mode) ? t('Encadenar y continuar') : t('Continuar')} onPress={link.submit} />;
     case 'approach':
       return <StepButton label={t('Estoy listo')} accessibilityHint={t('Activa el lector NFC del teléfono')} onPress={() => startSession(state, state.overwriteConsent)} />;
     case 'session':

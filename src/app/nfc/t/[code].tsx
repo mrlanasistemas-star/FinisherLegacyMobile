@@ -2,14 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { X } from 'lucide-react-native';
+import { Link2, X } from 'lucide-react-native';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { getTag } from '@/api/activation';
 import { AppError } from '@/api/errors';
 import { AppText } from '@/components/app-text';
 import { ActivationShell } from '@/components/nfc/activation-shell';
 import { StepButton } from '@/components/nfc/step-button';
+import { linkedDestination } from '@/features/nfc/link-mode';
 import { webOrigin } from '@/features/nfc/use-activation';
 import { parseHttpUrl } from '@/features/nfc/url-policy';
 import { useI18n } from '@/i18n';
@@ -43,6 +46,11 @@ export default function TagScreen() {
   // A bound Tarjeta de ánimo opens its "Envíame ánimo" page (send a cheer).
   const animoUrl = ownUrl(tag?.animo_url);
   const isCheer = tag?.purpose === 'cheer';
+  // Linked card (tarjeta encadenada): opens its memory / profile directly, whoever taps it.
+  const link = tag?.link ?? null;
+  const holder = link?.holder_name?.trim() || null;
+  const linkedPath = linkedDestination(link);
+  const linkedWebUrl = link?.type === 'athlete' && link.athlete_slug ? `${webOrigin.scheme}://${webOrigin.host}/@${link.athlete_slug}` : storyUrl;
   const webTagUrl = tag && !animoUrl && !isCheer && !storyUrl && !tag.can_activate && !tag.owned_by_me && tag.status === 'taken' ? `${webOrigin.scheme}://${webOrigin.host}/t/${tag.code}` : null;
 
   function close() {
@@ -57,6 +65,24 @@ export default function TagScreen() {
       return;
     }
     router.replace('/activate' as Href);
+  }
+
+  // Open the linked destination once: in the app for its owner (signed in), on the web for anyone else.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!tag || !link || opened.current) return;
+    if (status === 'authenticated' && tag.owned_by_me && linkedPath) {
+      opened.current = true;
+      router.replace(linkedPath as Href);
+    } else if (linkedWebUrl) {
+      opened.current = true;
+      WebBrowser.openBrowserAsync(linkedWebUrl).catch(() => {});
+    }
+  }, [tag, link, linkedPath, linkedWebUrl, status]);
+
+  function openLinked() {
+    if (status === 'authenticated' && tag?.owned_by_me && linkedPath) router.replace(linkedPath as Href);
+    else if (linkedWebUrl) WebBrowser.openBrowserAsync(linkedWebUrl).catch(() => {});
   }
 
   const notFound = query.error instanceof AppError && query.error.kind === 'not_found';
@@ -76,7 +102,11 @@ export default function TagScreen() {
                 onPress={() => WebBrowser.openBrowserAsync(animoUrl).catch(() => {})}
               />
             ) : null}
-            {storyUrl ? <StepButton label={t('Ver historia')} onPress={() => WebBrowser.openBrowserAsync(storyUrl)} /> : null}
+            {link && (linkedWebUrl || (tag.owned_by_me && linkedPath)) ? (
+              <StepButton label={link.type === 'athlete' ? t('Ver perfil') : t('Ver historia')} onPress={openLinked} />
+            ) : storyUrl ? (
+              <StepButton label={t('Ver historia')} onPress={() => WebBrowser.openBrowserAsync(storyUrl)} />
+            ) : null}
             {webTagUrl ? <StepButton label={t('Abrir')} onPress={() => WebBrowser.openBrowserAsync(webTagUrl)} /> : null}
             {tag.can_activate ? <StepButton label={t('Activar mi Finisher Legacy')} variant={storyUrl ? 'secondary' : 'primary'} onPress={activate} /> : null}
             {tag.owned_by_me && !isCheer ? <StepButton label={t('Ir a mi Legacy')} variant="plain" onPress={() => router.replace('/legacy')} /> : null}
@@ -106,6 +136,14 @@ export default function TagScreen() {
       ) : (
         <>
           {design?.image_url ? <Image source={{ uri: design.image_url }} style={styles.image} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+          {holder ? (
+            <Animated.View entering={ZoomIn.springify().damping(16)} style={styles.holderChip} accessibilityLabel={t('Tarjeta de {holder}', { holder })}>
+              <Link2 size={13} color={colors.accent} strokeWidth={2.2} />
+              <AppText variant="caption" numberOfLines={1} style={{ color: colors.foreground }}>
+                {t('Tarjeta de {holder}', { holder })}
+              </AppText>
+            </Animated.View>
+          ) : null}
           <AppText variant="label" style={{ color: colors.accent, letterSpacing: 2 }}>
             {(tag.tag?.collection ?? 'FINISHER LEGACY').toUpperCase()}
           </AppText>
@@ -138,5 +176,6 @@ export default function TagScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 200 },
+  holderChip: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: spacing.sm, height: 30, borderRadius: 15, backgroundColor: colors.goldWash },
   image: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.lg, backgroundColor: colors.surfaceMuted },
 });

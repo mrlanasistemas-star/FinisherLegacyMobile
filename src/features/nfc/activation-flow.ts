@@ -13,7 +13,7 @@ import { formatActivationCode, isCompleteActivationCode, normalizeActivationCode
  * Steps (stepper): 1 Cuenta · 2 Código · 3 Acercar · 4 Activar · 5 Listo
  */
 
-export type WizardStep = 'account' | 'code' | 'approach' | 'session' | 'consent' | 'already' | 'confirm_retry' | 'error' | 'done';
+export type WizardStep = 'account' | 'code' | 'link' | 'approach' | 'session' | 'consent' | 'already' | 'confirm_retry' | 'error' | 'done';
 
 export interface WizardState {
   step: WizardStep;
@@ -29,12 +29,15 @@ export interface WizardState {
   existingTagCode: string | null;
   pending: PendingActivation | null;
   result: ActivationConfirm | null;
+  /** The code step led to "¿Qué abrirá esta tarjeta?" (story cards), so "back" returns there. */
+  usesLinkStep: boolean;
 }
 
 export type WizardAction =
   | { type: 'auth_changed'; authenticated: boolean }
   | { type: 'code_changed'; value: string }
-  | { type: 'code_submitted' }
+  | { type: 'code_submitted'; chooseLink?: boolean }
+  | { type: 'link_submitted' }
   | { type: 'session_started' }
   | { type: 'progress'; progress: SessionProgress }
   | { type: 'outcome'; outcome: ActivationOutcome }
@@ -56,6 +59,7 @@ export function stepperIndex(step: WizardStep): number {
     case 'account':
       return 0;
     case 'code':
+    case 'link':
       return 1;
     case 'approach':
       return 2;
@@ -79,6 +83,7 @@ export function initialWizardState(authenticated: boolean, initialCode = ''): Wi
     existingTagCode: null,
     pending: null,
     result: null,
+    usesLinkStep: false,
   };
 }
 
@@ -95,7 +100,12 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       if (!isCompleteActivationCode(state.code)) {
         return { ...state, codeError: t('Escribe los 12 caracteres de tu tarjeta de activación.') };
       }
-      return { ...state, step: 'approach', codeError: null, overwriteConsent: null };
+      return action.chooseLink
+        ? { ...state, step: 'link', codeError: null, overwriteConsent: null, usesLinkStep: true }
+        : { ...state, step: 'approach', codeError: null, overwriteConsent: null, usesLinkStep: false };
+
+    case 'link_submitted':
+      return state.step === 'link' ? { ...state, step: 'approach' } : state;
 
     case 'session_started':
       if (state.step !== 'approach' && state.step !== 'error' && state.step !== 'consent') return state;
@@ -121,7 +131,8 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       return { ...state, step: 'code', failure: null, overwriteConsent: null };
 
     case 'back':
-      if (state.step === 'approach' || state.step === 'error' || state.step === 'consent') return { ...state, step: 'code', failure: null };
+      if (state.step === 'approach' || state.step === 'error' || state.step === 'consent') return { ...state, step: state.usesLinkStep ? 'link' : 'code', failure: null };
+      if (state.step === 'link') return { ...state, step: 'code' };
       return state;
 
     case 'confirm_retry_started':

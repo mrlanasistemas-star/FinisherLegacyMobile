@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { LINK_MODES, tagLinkSchema } from './tag-link';
+
 /**
  * Finisher Legacy Tag activation contract (`/tags/activation/*`) and the
  * public tag lookup (`GET /tags/{code}`). Responses are parsed, not cast:
@@ -46,6 +48,9 @@ export const activationConfirmSchema = z.object({
     .nullable(),
   purpose: z.enum(['story', 'cheer']).catch('story').optional(),
   cheer_link: z.object({ uuid: z.string(), title: z.string(), url: z.string().optional() }).nullable().optional(),
+  /** Linked card (tarjeta encadenada): what it now opens, for good. */
+  link: tagLinkSchema.nullable().optional().catch(null),
+  story_public_id: z.string().nullish(),
 });
 
 /** 422 body: the contract's `{message, code}`, or the app-wide `{error:{code,message}}` ApiException shape. */
@@ -69,6 +74,15 @@ export const pendingActivationSchema = z.object({
   /** `authorized` = start succeeded, nothing confirmed on the chip yet; `written` = write verified, confirm pending. */
   phase: z.enum(['authorized', 'written']),
   saved_at: z.string(),
+  /** Linked-card choice sent with `start`, re-sent with `confirm` (also after a crash). */
+  link: z
+    .object({
+      mode: z.enum(LINK_MODES),
+      story_public_id: z.string().optional(),
+      invite_token: z.string().optional(),
+      holder_name: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const tagLookupSchema = z.object({
@@ -99,6 +113,8 @@ export const tagLookupSchema = z.object({
   cheer_state: z.string().nullable().optional(),
   /** Bound cheer card: short-lived signed web hop to its "Envíame ánimo" page. */
   animo_url: z.string().nullable().optional(),
+  /** Linked card: opens this story / profile directly, whoever taps it. */
+  link: tagLinkSchema.nullable().optional().catch(null),
 });
 
 export type ActivationStart = z.infer<typeof activationStartSchema>;
