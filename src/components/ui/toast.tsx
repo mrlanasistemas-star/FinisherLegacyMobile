@@ -1,6 +1,6 @@
 import { CheckCircle2, TriangleAlert } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
@@ -10,6 +10,7 @@ import { GlassSurface } from '@/components/brand/glass-surface';
 import { ACTION_TOAST_MS, useToastStore, type ToastTone } from '@/stores/toastStore';
 import { colors, fontFamily, radius, spacing } from '@/theme/tokens';
 import { haptics } from '@/utils/haptics';
+import { PressableScale } from '@/components/motion/pressable-scale';
 
 const AUTO_DISMISS_MS = 2600;
 
@@ -51,13 +52,13 @@ export function ToastHost() {
       accessibilityLiveRegion="polite"
       style={{ position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: insets.bottom + 84 }}>
       <GlassSurface rounded={false} intensity={60} style={{ borderRadius: radius.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: action ? spacing.xxs : spacing.sm, paddingLeft: spacing.md, paddingRight: action ? spacing.xxs : spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: action ? spacing.xxs : spacing.sm, paddingLeft: spacing.md, paddingRight: action ? spacing.xs : spacing.md }}>
           {Icon ? <Icon color={ICON_COLORS[toast.tone]} size={18} /> : null}
           <AppText variant="bodyStrong" style={{ flex: 1, paddingVertical: action ? spacing.xs : 0 }} numberOfLines={2}>
             {toast.message}
           </AppText>
           {action ? (
-            <Pressable
+            <PressableScale dim scaleTo={0.97}
               onPress={() => {
                 haptics.selection();
                 dismiss();
@@ -66,9 +67,9 @@ export function ToastHost() {
               accessibilityRole="button"
               accessibilityLabel={action.label}
               hitSlop={8}
-              style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radius.md, backgroundColor: pressed ? colors.goldWash : 'transparent' })}>
+              style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radius.md, backgroundColor: 'transparent' }}>
               <AppText style={{ fontFamily: fontFamily.bold, fontSize: 15, color: colors.accent }}>{action.label}</AppText>
-            </Pressable>
+            </PressableScale>
           ) : null}
         </View>
       </GlassSurface>

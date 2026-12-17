@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
+import { PressableScale } from '@/components/motion/pressable-scale';
 import { useI18n } from '@/i18n';
 import { colors, fontFamily, spacing } from '@/theme/tokens';
 import type { ProductVariant } from '@/types/models';
@@ -125,12 +126,12 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 function OptionChip({ label, active, unavailable, onPress }: { label: string; active: boolean; unavailable: boolean; onPress: () => void }) {
   const { t } = useI18n();
   return (
-    <Pressable
+    <PressableScale dim scaleTo={0.97}
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected: active, disabled: unavailable }}
       accessibilityLabel={unavailable ? t('{label}, agotado', { label }) : label}
-      style={({ pressed }) => ({
+      style={{
         minWidth: 52,
         minHeight: 44,
         paddingHorizontal: spacing.md,
@@ -140,10 +141,10 @@ function OptionChip({ label, active, unavailable, onPress }: { label: string; ac
         backgroundColor: active ? colors.goldWash : colors.card,
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: unavailable ? 0.4 : pressed ? 0.7 : 1,
-      })}>
+        opacity: unavailable ? 0.4 : 1,
+      }}>
       <AppText style={{ fontFamily: fontFamily.medium, fontSize: 15, color: active ? colors.foreground : colors.foreground, fontWeight: active ? '700' : '500', textDecorationLine: unavailable ? 'line-through' : 'none' }}>{label}</AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
 

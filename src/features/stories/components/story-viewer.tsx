@@ -15,7 +15,7 @@ import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Trash2, X } from 'lucide-react-native';
 import { useCallback, useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, useWindowDimensions, View, type ViewToken } from 'react-native';
+import { FlatList, Modal, useWindowDimensions, View, type ViewToken } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { interpolate, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ import { AppText } from '@/components/app-text';
 import { useI18n } from '@/i18n';
 import type { StoryMedia } from '@/schemas/story';
 import { colors, fontFamily, spacing, springs } from '@/theme/tokens';
+import { PressableScale } from '@/components/motion/pressable-scale';
 
 const MAX_SCALE = 4;
 const DISMISS_DISTANCE = 120;
@@ -249,14 +250,14 @@ interface StoryViewerProps {
 
 function ChromeButton({ icon: Icon, label, onPress }: { icon: typeof X; label: string; onPress: () => void }) {
   return (
-    <Pressable
+    <PressableScale dim scaleTo={0.97}
       onPress={onPress}
       hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(30,30,33,0.72)', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(30,30,33,0.72)', alignItems: 'center', justifyContent: 'center' }}>
       <Icon color={colors.onDark} size={20} strokeWidth={2} />
-    </Pressable>
+    </PressableScale>
   );
 }
 

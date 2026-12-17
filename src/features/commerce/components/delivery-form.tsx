@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { AppText } from '@/components/app-text';
 import { FormInput } from '@/components/form-input';
@@ -9,6 +9,7 @@ import type { DeliveryOption } from '@/types/models';
 import { formatMoney } from '@/utils/money';
 
 import type { DeliveryChoice, DeliveryErrors, DeliveryField, DeliveryForm as DeliveryFormState } from '../delivery';
+import { PressableScale } from '@/components/motion/pressable-scale';
 
 interface DeliveryFormProps {
   form: DeliveryFormState;
@@ -83,12 +84,12 @@ function MethodRow({ option, currency, selected, onPress }: { option: DeliveryOp
     : t('Te avisamos cuando esté listo. Si tu compra es de un evento, la recibes en la entrega de kits.');
 
   return (
-    <Pressable
+    <PressableScale dim scaleTo={0.97}
       accessibilityRole="radio"
       accessibilityState={{ checked: selected }}
       accessibilityLabel={`${title}, ${price}`}
       onPress={onPress}
-      style={({ pressed }) => ({
+      style={{
         flexDirection: 'row',
         alignItems: 'flex-start',
         gap: spacing.sm,
@@ -99,8 +100,7 @@ function MethodRow({ option, currency, selected, onPress }: { option: DeliveryOp
         borderWidth: selected ? 1.5 : 1,
         borderColor: selected ? colors.foreground : colors.hairline,
         backgroundColor: colors.background,
-        opacity: pressed ? 0.85 : 1,
-      })}>
+      }}>
       <View
         style={{
           width: 22,
@@ -124,6 +124,6 @@ function MethodRow({ option, currency, selected, onPress }: { option: DeliveryOp
           {detail}
         </AppText>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }

@@ -1,6 +1,6 @@
 import { CloudCheck, EyeOff, Pause, Play, Star } from 'lucide-react-native';
 import { memo, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { Extrapolation, interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
@@ -202,11 +202,11 @@ function SwipeActions({ progress, methods, favorite, onToggleFavorite, onHide }:
 
 function ActionButton({ label, icon, background, color, onPress }: { label: string; icon: ReactNode; background: string; color: string; onPress: () => void }) {
   return (
-    <Pressable
+    <PressableScale dim scaleTo={0.97}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => ({
+      style={{
         width: ACTION_WIDTH,
         borderRadius: radius.lg,
         borderCurve: 'continuous',
@@ -214,10 +214,9 @@ function ActionButton({ label, icon, background, color, onPress }: { label: stri
         alignItems: 'center',
         justifyContent: 'center',
         gap: 4,
-        opacity: pressed ? 0.85 : 1,
-      })}>
+      }}>
       {icon}
       <AppText style={{ fontFamily: fontFamily.semibold, fontSize: 12, color }}>{label}</AppText>
-    </Pressable>
+    </PressableScale>
   );
 }
