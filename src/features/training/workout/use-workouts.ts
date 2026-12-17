@@ -84,6 +84,15 @@ export function useRefreshOnSync() {
   }, [lastSyncAt, queryClient]);
 }
 
+/**
+ * Only `GET /training/workouts/{uuid}` sends the route; the PATCH / share
+ * responses come back with `route_polyline: null`. Keep the route we already
+ * have so the map doesn't vanish after saving notes or sharing.
+ */
+export function keepRoute(previous: Workout | undefined, next: Workout): Workout {
+  return next.route_polyline || !previous?.route_polyline ? next : { ...next, route_polyline: previous.route_polyline };
+}
+
 export function useUpdateWorkout(uuid: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -92,7 +101,7 @@ export function useUpdateWorkout(uuid: string) {
       return updateWorkout(uuid, input);
     },
     onSuccess: (workout) => {
-      queryClient.setQueryData(workoutKeys.detail(uuid), workout);
+      queryClient.setQueryData(workoutKeys.detail(uuid), (previous: Workout | undefined) => keepRoute(previous, workout));
       queryClient.invalidateQueries({ queryKey: ['workouts', 'history'] }).catch(() => {});
     },
   });
@@ -117,7 +126,7 @@ export function useShareWorkout(uuid: string) {
       return shareWorkout(uuid, input);
     },
     onSuccess: (result) => {
-      queryClient.setQueryData(workoutKeys.detail(uuid), result.workout);
+      queryClient.setQueryData(workoutKeys.detail(uuid), (previous: Workout | undefined) => keepRoute(previous, result.workout));
       queryClient.invalidateQueries({ queryKey: ['feed'] }).catch(() => {});
     },
   });
