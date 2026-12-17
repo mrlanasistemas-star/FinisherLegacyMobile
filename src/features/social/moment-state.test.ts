@@ -89,7 +89,7 @@ describe('metrics formatting', () => {
 
   it('renders a shared training workout from its optional reference, tolerating missing fields', () => {
     const shared = { ...baseMoment, metrics: null, training: { title: 'Rodaje suave', distance_m: 8420, duration_s: 2700, pace: '5:21 /km' } };
-    expect(momentMetricLine(shared)).toEqual(['8.42 km', '45:00', '5:21 /km']);
+    expect(momentMetricLine(shared)).toEqual(['8,42 km', '45:00', '5:21 /km']);
     expect(trainingHeadline(shared)).toBe('Rodaje suave');
 
     // Older server / partial payload: no numbers, no title — still a headline, no invented values.

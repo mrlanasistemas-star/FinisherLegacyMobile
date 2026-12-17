@@ -1,5 +1,5 @@
 import type { FollowState, LegacyMoment, ReactionState, ReactionType } from '@/types/social';
-import { t } from '@/i18n';
+import { getLocale, t } from '@/i18n';
 
 /**
  * Pure state transitions for optimistic UI — the server response always
@@ -45,12 +45,17 @@ export function formatDuration(totalSeconds: number | null | undefined): string 
   return `${hours > 0 ? `${hours}:` : ''}${mm}:${String(seconds).padStart(2, '0')}`;
 }
 
+/** `8,42 km` / `8.42 km` — the decimal mark of the app language, like the rest of the training numbers. */
+function kmLabel(km: number): string {
+  return `${km.toLocaleString(getLocale(), { maximumFractionDigits: 2 })} km`;
+}
+
 export function momentMetricLine(moment: LegacyMoment): string[] {
   if (moment.activity) {
     return [moment.activity.distance, moment.activity.official_time, moment.activity.pace].filter((v): v is string => !!v);
   }
   if (moment.metrics) {
-    const distance = moment.metrics.distance_km ? `${Number(moment.metrics.distance_km.toFixed(2))} km` : null;
+    const distance = moment.metrics.distance_km ? kmLabel(moment.metrics.distance_km) : null;
     return [distance, formatDuration(moment.metrics.duration_seconds), moment.metrics.pace].filter((v): v is string => !!v);
   }
   // A shared training workout without `metrics`: read its own numbers,
@@ -58,7 +63,7 @@ export function momentMetricLine(moment: LegacyMoment): string[] {
   const training = moment.training;
   if (training) {
     const meters = typeof training.distance_m === 'number' && training.distance_m > 0 ? training.distance_m : null;
-    const distance = meters ? `${Number((meters / 1000).toFixed(2))} km` : null;
+    const distance = meters ? kmLabel(meters / 1000) : null;
     const duration = typeof training.duration_s === 'number' ? formatDuration(Math.round(training.duration_s)) : null;
     return [distance, duration, training.pace ?? null].filter((v): v is string => !!v);
   }
