@@ -8,7 +8,7 @@ import * as Network from 'expo-network';
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight, PenLine } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/app-button';
@@ -18,6 +18,7 @@ import { FormInput } from '@/components/form-input';
 import { Skeleton } from '@/components/skeleton';
 import { Chip } from '@/components/ui/chip';
 import { IconButton } from '@/components/ui/icon-button';
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { TopBar } from '@/components/ui/top-bar';
 import { StatusBarScrim } from '@/components/ui/status-bar-scrim';
 import { bootstrapWorkouts } from '@/features/training/workout/workout-controller';
@@ -106,7 +107,7 @@ export default function LogPastActivityScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + 140, gap: spacing.lg }}>
+      <KeyboardAwareScrollView contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + 140, gap: spacing.lg }}>
         <TopBar title={t('Registrar actividad pasada')} large />
         <View style={{ flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-start', marginTop: -spacing.md }}>
           <PenLine size={16} color={colors.muted} style={{ marginTop: 3 }} />
@@ -168,7 +169,7 @@ export default function LogPastActivityScreen() {
 
         <FormInput label={t('Distancia en km (opcional)')} value={km} onChangeText={setKm} kind="decimal" placeholder="10.5" error={errors.km} hint={t('Déjala vacía si no la sabes.')} />
         <FormInput label={t('Notas (opcional)')} value={notes} onChangeText={setNotes} multiline maxLength={1000} />
-      </ScrollView>
+      </KeyboardAwareScrollView>
       <StatusBarScrim />
 
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: insets.bottom + spacing.md, backgroundColor: colors.background, borderTopWidth: 1, borderTopColor: colors.hairline }}>

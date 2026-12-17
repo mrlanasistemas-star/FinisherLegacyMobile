@@ -7,7 +7,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Share2, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/app-button';
@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { IconButton } from '@/components/ui/icon-button';
+import { KeyboardAwareScrollView } from '@/components/ui/keyboard-aware-scroll';
 import { TopBar } from '@/components/ui/top-bar';
 import { StatusBarScrim } from '@/components/ui/status-bar-scrim';
 import { workoutDateLabel } from '@/features/training/workout/format';
@@ -111,10 +112,10 @@ export default function WorkoutDetailScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.lg }}>
+      <KeyboardAwareScrollView contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: spacing.lg, paddingBottom: insets.bottom + spacing.xxl, gap: spacing.lg }}>
         <TopBar title={w?.sport?.name ?? t('Entrenamiento')} right={w ? <IconButton icon={Trash2} label={t('Eliminar entrenamiento')} onPress={() => setConfirmDelete(true)} /> : undefined} />
         {body}
-      </ScrollView>
+      </KeyboardAwareScrollView>
       <StatusBarScrim />
 
       {uuid ? <ShareMomentSheet uuid={uuid} visible={shareOpen} onClose={() => setShareOpen(false)} /> : null}
