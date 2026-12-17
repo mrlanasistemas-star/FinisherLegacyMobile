@@ -40,7 +40,10 @@ export default function TagScreen() {
   const design = tag?.tag?.design;
   // Someone else's piece with no public story (e.g. a Tarjeta de ánimo): the
   // web page of the chip knows where it leads (send cheer, public profile…).
-  const webTagUrl = tag && !storyUrl && !tag.can_activate && !tag.owned_by_me && tag.status === 'taken' ? `${webOrigin.scheme}://${webOrigin.host}/t/${tag.code}` : null;
+  // A bound Tarjeta de ánimo opens its "Envíame ánimo" page (send a cheer).
+  const animoUrl = ownUrl(tag?.animo_url);
+  const isCheer = tag?.purpose === 'cheer';
+  const webTagUrl = tag && !animoUrl && !isCheer && !storyUrl && !tag.can_activate && !tag.owned_by_me && tag.status === 'taken' ? `${webOrigin.scheme}://${webOrigin.host}/t/${tag.code}` : null;
 
   function close() {
     if (router.canGoBack()) router.back();
@@ -66,10 +69,17 @@ export default function TagScreen() {
       footer={
         tag ? (
           <>
+            {animoUrl ? (
+              <StepButton
+                label={tag.owned_by_me ? t('Ver mi página de ánimo') : t('Enviar ánimo')}
+                variant={tag.owned_by_me ? 'secondary' : 'primary'}
+                onPress={() => WebBrowser.openBrowserAsync(animoUrl).catch(() => {})}
+              />
+            ) : null}
             {storyUrl ? <StepButton label={t('Ver historia')} onPress={() => WebBrowser.openBrowserAsync(storyUrl)} /> : null}
             {webTagUrl ? <StepButton label={t('Abrir')} onPress={() => WebBrowser.openBrowserAsync(webTagUrl)} /> : null}
             {tag.can_activate ? <StepButton label={t('Activar mi Finisher Legacy')} variant={storyUrl ? 'secondary' : 'primary'} onPress={activate} /> : null}
-            {tag.owned_by_me ? <StepButton label={t('Ir a mi Legacy')} variant="plain" onPress={() => router.replace('/legacy')} /> : null}
+            {tag.owned_by_me && !isCheer ? <StepButton label={t('Ir a mi Legacy')} variant="plain" onPress={() => router.replace('/legacy')} /> : null}
           </>
         ) : notFound ? (
           <StepButton label={t('Cerrar')} variant="secondary" onPress={close} />
@@ -100,8 +110,11 @@ export default function TagScreen() {
             {(tag.tag?.collection ?? 'FINISHER LEGACY').toUpperCase()}
           </AppText>
           <AppText variant="title" accessibilityRole="header">
-            {design?.product_name ?? 'Finisher Legacy'}
+            {design?.product_name ?? (isCheer ? t('Tarjeta de ánimo') : 'Finisher Legacy')}
           </AppText>
+          {animoUrl && !tag.owned_by_me ? (
+            <AppText variant="body">{t('Graba un mensaje o escribe unas palabras para darle ánimo. No necesitas cuenta.')}</AppText>
+          ) : null}
           {design?.variant_name ? (
             <AppText variant="body" tone="muted">
               {design.variant_name}

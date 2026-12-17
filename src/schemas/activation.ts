@@ -93,6 +93,12 @@ export const tagLookupSchema = z.object({
   story_url: z.string().nullable().optional(),
   story_public_id: z.string().nullable().optional(),
   activate_url: z.string().nullable().optional(),
+  /** `story` (Finisher Legacy Tag / Portarretrato) or `cheer` (Tarjeta de ánimo NFC). */
+  purpose: z.string().nullable().optional(),
+  /** Cheer cards only: `open` (bound, send a cheer) · `inactive` · `unavailable`. */
+  cheer_state: z.string().nullable().optional(),
+  /** Bound cheer card: short-lived signed web hop to its "Envíame ánimo" page. */
+  animo_url: z.string().nullable().optional(),
 });
 
 export type ActivationStart = z.infer<typeof activationStartSchema>;
