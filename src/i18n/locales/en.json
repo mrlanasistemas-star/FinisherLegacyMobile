@@ -2110,5 +2110,9 @@
     "ACTIVADA": "ACTIVATED",
     "Tu Tarjeta de ánimo está lista": "Your cheer card is ready",
     "Ahora abre «{title}». Quien la acerque a su celular podrá dejarte un mensaje de voz, sin cuenta ni app.": "It now opens “{title}”. Anyone who taps it with their phone can leave you a voice message, no account or app needed.",
-    "Quien la acerque a su celular podrá dejarte un mensaje de voz, sin cuenta ni app.": "Anyone who taps it with their phone can leave you a voice message, no account or app needed."
+    "Quien la acerque a su celular podrá dejarte un mensaje de voz, sin cuenta ni app.": "Anyone who taps it with their phone can leave you a voice message, no account or app needed.",
+    "Creando pedido": "Creating order",
+    "Pago seguro": "Secure payment",
+    "Confirmando": "Confirming",
+    "+{count} más": "+{count} more"
 }

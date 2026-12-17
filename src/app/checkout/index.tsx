@@ -1,14 +1,13 @@
 import { router } from 'expo-router';
-import { CircleAlert, Clock, CreditCard, Lock, PartyPopper, ShieldCheck, Truck, UserRound, X } from 'lucide-react-native';
+import { CircleAlert, Clock, CreditCard, Lock, ShieldCheck, Truck, UserRound, X } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, View } from 'react-native';
-import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, ScrollView, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppButton } from '@/components/app-button';
 import { AppText } from '@/components/app-text';
-import { GoldGlow } from '@/components/brand/gold-glow';
 import { EmptyState } from '@/components/empty-state';
 import { Skeleton } from '@/components/skeleton';
 import { IconButton } from '@/components/ui/icon-button';
@@ -16,6 +15,7 @@ import { InlineError } from '@/components/ui/inline-error';
 import { StickyFooter } from '@/components/ui/sticky-footer';
 import { CartItemThumb } from '@/features/commerce/components/cart-item-thumb';
 import { DeliveryForm } from '@/features/commerce/components/delivery-form';
+import { PaymentProgress, PurchasedThumbs, SuccessBurst } from '@/features/commerce/components/payment-progress';
 import {
   checkoutPayload,
   deliveryErrorsFromServer,
@@ -27,13 +27,16 @@ import {
   type DeliveryForm as DeliveryFormState,
 } from '@/features/commerce/delivery';
 import { useCart } from '@/hooks/use-cart';
+import { useKeyboardInset, useRevealFocusedInput } from '@/hooks/use-keyboard-inset';
 import { useOrder } from '@/hooks/use-orders';
 import { usePaymentFlow } from '@/hooks/use-payment-flow';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useI18n } from '@/i18n';
 import { paymentPhaseCopy, phaseFromOrder, type PaymentPhase } from '@/payments/payment-flow';
 import { useAuthStore } from '@/stores/authStore';
 import { colors, fontFamily, radius, spacing } from '@/theme/tokens';
 import { haptics } from '@/utils/haptics';
+import type { CartItem } from '@/types/models';
 import { formatMoney } from '@/utils/money';
 
 const BUSY_PHASES: PaymentPhase[] = ['creating_order', 'preparing', 'in_browser', 'confirming'];
@@ -50,6 +53,21 @@ export default function CheckoutScreen() {
   const user = useAuthStore((s) => s.user);
   const flow = usePaymentFlow();
   const { order, message } = flow;
+  const { isShort } = useResponsive();
+  const reduceMotion = useReducedMotion();
+
+  // The lines being paid, frozen when "Pagar" is tapped: the cart empties
+  // once the order exists, but the progress receipt and the success screen
+  // still show what was bought.
+  const [receipt, setReceipt] = useState<{ items: CartItem[]; total: number; currency: string } | null>(null);
+
+  // Edge-to-edge Android doesn't resize the window for the keyboard: the pay
+  // bar rides on top of it and the focused field is scrolled into view.
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
+  const scrollRef = useRef<ScrollView>(null);
+  const onScroll = useRevealFocusedInput(scrollRef);
+  const footerLift = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, keyboard.value - insets.bottom) }));
 
   // Webhook-driven settlement: keep reading the order while it's processing.
   const watching = flow.phase === 'processing' && !!order;
@@ -90,6 +108,7 @@ export default function CheckoutScreen() {
       haptics.error();
       return;
     }
+    if (cart) setReceipt({ items: cart.items, total: cart.total_minor + fee, currency: cart.currency });
     void flow.checkoutAndPay(checkoutPayload(delivery));
   }
 
@@ -114,12 +133,21 @@ export default function CheckoutScreen() {
         <Header onClose={() => router.back()} title={t('Confirmar y pagar')} />
         {cartPending || !cart ? (
           <View style={{ padding: spacing.lg, gap: spacing.md }}>
-            <Skeleton height={60} />
-            <Skeleton height={120} />
+            <Skeleton height={64} radius={radius.lg} />
+            <Skeleton height={176} radius={radius.lg} />
+            <Skeleton height={64} radius={radius.lg} />
+            <Skeleton height={132} radius={radius.lg} />
           </View>
         ) : (
           <>
-            <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets>
+            <ScrollView
+              ref={scrollRef}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+              showsVerticalScrollIndicator={false}>
               <Section icon={UserRound} title={t('Tus datos')}>
                 <AppText variant="body">{user?.name ?? t('Tu cuenta')}</AppText>
                 {user?.email ? (
@@ -181,10 +209,12 @@ export default function CheckoutScreen() {
               </View>
             </ScrollView>
 
-            <StickyFooter>
-              <InlineError message={message} />
-              <AppButton label={t('Pagar {total}', { total: formatMoney(cart.total_minor + fee, cart.currency) })} variant="legacy" onPress={placeOrder} disabled={cart.items.length === 0 || !delivery} />
-            </StickyFooter>
+            <Animated.View style={[{ backgroundColor: colors.background }, footerLift]}>
+              <StickyFooter>
+                <InlineError message={message} />
+                <AppButton label={t('Pagar {total}', { total: formatMoney(cart.total_minor + fee, cart.currency) })} icon={Lock} variant="legacy" onPress={placeOrder} disabled={cart.items.length === 0 || !delivery} />
+              </StickyFooter>
+            </Animated.View>
           </>
         )}
       </SafeAreaView>
@@ -195,16 +225,18 @@ export default function CheckoutScreen() {
   if (busy) {
     const copy = paymentPhaseCopy(phase);
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xl }}>
-        <ActivityIndicator size="large" color={colors.accent} />
-        <AppText variant="subtitle" align="center" accessibilityLiveRegion="polite">
-          {copy.title}
-        </AppText>
-        {copy.message ? (
-          <AppText variant="body" tone="muted" align="center">
-            {copy.message}
-          </AppText>
-        ) : null}
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} showsVerticalScrollIndicator={false}>
+          <PaymentProgress
+            phase={phase}
+            title={copy.title}
+            message={copy.message}
+            items={receipt?.items ?? null}
+            total={receipt?.total ?? (order ? order.total_minor : null)}
+            currency={receipt?.currency ?? order?.currency ?? null}
+            compact={isShort}
+          />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -216,20 +248,24 @@ export default function CheckoutScreen() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <Header onClose={close} />
-      <Animated.View entering={FadeIn.duration(240)} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md }}>
-        <OutcomeBadge key={phase} phase={phase} />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.md }} showsVerticalScrollIndicator={false}>
+      <Animated.View entering={FadeIn.duration(240)} style={{ alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl, gap: spacing.md }}>
+        {phase === 'paid' ? <SuccessBurst key={phase} size={isShort ? 76 : 92} /> : <OutcomeBadge key={phase} phase={phase} />}
         <AppText variant="title" align="center" accessibilityRole="header" accessibilityLiveRegion="polite">
           {copy.title}
         </AppText>
         {shownOrder ? (
-          <AppText variant="body" tone="muted" align="center">
-            {t('Pedido #{number}', { number: shownOrder.order_number })}
-            {total ? ` · ${total}` : ''}
-          </AppText>
+          <Animated.View entering={reduceMotion ? undefined : FadeInDown.delay(180).duration(260)} style={{ alignItems: 'center', gap: 2 }}>
+            <AppText variant="eyebrow" tone="subtle">
+              {t('Pedido #{number}', { number: shownOrder.order_number })}
+            </AppText>
+            {total ? <AppText style={{ fontFamily: fontFamily.heading, fontSize: 22, color: colors.foreground }}>{total}</AppText> : null}
+          </Animated.View>
         ) : null}
-        <AppText variant="body" tone="muted" align="center">
+        <AppText variant="body" tone="muted" align="center" style={{ maxWidth: 340 }}>
           {phase === 'failed' && message ? message : copy.message}
         </AppText>
+        {(phase === 'paid' || phase === 'processing') && receipt ? <PurchasedThumbs items={receipt.items} /> : null}
         {phase === 'processing' && settlement.isFetching ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
             <ActivityIndicator size="small" color={colors.accent} />
@@ -239,6 +275,7 @@ export default function CheckoutScreen() {
           </View>
         ) : null}
       </Animated.View>
+      </ScrollView>
 
       <StickyFooter>
         {phase === 'paid' || phase === 'processing' || phase === 'unavailable' || phase === 'not_app_payable' ? (
@@ -307,20 +344,19 @@ function OutcomeBadge({ phase }: { phase: PaymentPhase }) {
   }, [scale, reduceMotion]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
-  const success = phase === 'paid';
   const waiting = phase === 'processing' || phase === 'unavailable' || phase === 'pending' || phase === 'cancelled';
-  const Icon = success ? PartyPopper : waiting ? Clock : CircleAlert;
-  const tint = success ? colors.gold : waiting ? colors.accent : colors.destructive;
+  const Icon = waiting ? Clock : CircleAlert;
+  const tint = waiting ? colors.accent : colors.destructive;
 
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm }}>
-      {success ? <GoldGlow size={200} style={{ position: 'absolute' }} /> : null}
       <Animated.View
         style={[
-          { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: success ? colors.gold : colors.card, borderWidth: success ? 0 : 1, borderColor: colors.border },
+          { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: waiting ? colors.card : colors.destructiveWash, borderWidth: waiting ? 1 : 0, borderColor: colors.border },
           style,
         ]}>
-        <Icon size={38} color={success ? colors.black : tint} strokeWidth={2} />
+        {waiting ? <View style={{ position: 'absolute', width: 74, height: 74, borderRadius: 37, backgroundColor: colors.goldWash }} /> : null}
+        <Icon size={36} color={tint} strokeWidth={1.8} />
       </Animated.View>
     </View>
   );
