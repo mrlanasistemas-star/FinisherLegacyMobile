@@ -214,18 +214,24 @@ export function paceSecondsPerKm(distanceM: number | null | undefined, seconds: 
  * Current pace from the last ~400 m of fixes (null until there are 400 m
  * and 60 s of real data) — the live number on the workout screen.
  */
-export function recentPaceSecondsPerKm(points: WorkoutPoint[], windowM = 400): number | null {
+export function recentPaceSecondsPerKm(points: WorkoutPoint[], windowM = 400, maxGapMs = RECENT_PACE_MAX_GAP_MS): number | null {
   if (points.length < 2) return null;
   let meters = 0;
+  let ms = 0;
   for (let i = points.length - 1; i > 0; i -= 1) {
+    const gap = points[i].t - points[i - 1].t;
+    // A long gap between fixes is a pause (or lost signal): it is not part
+    // of the current pace, so neither its time nor its jump counts.
+    if (gap <= 0 || gap > maxGapMs) continue;
     meters += distanceBetween(points[i - 1], points[i]);
-    if (meters >= windowM) {
-      const seconds = (points[points.length - 1].t - points[i - 1].t) / 1000;
-      return paceSecondsPerKm(meters, seconds);
-    }
+    ms += gap;
+    if (meters >= windowM) return paceSecondsPerKm(meters, ms / 1000);
   }
   return null;
 }
+
+/** Fixes arrive every ~3 s while moving; a bigger hole than this is a pause or lost signal. */
+export const RECENT_PACE_MAX_GAP_MS = 45_000;
 
 /** `5:21` (min:s per km). */
 export function formatPace(secondsPerKm: number | null | undefined): string | null {

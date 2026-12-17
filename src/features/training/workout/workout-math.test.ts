@@ -114,6 +114,15 @@ describe('pace', () => {
     expect(pace).toBeGreaterThan(260);
     expect(pace).toBeLessThan(280);
   });
+
+  it('leaves a pause out of the recent pace', () => {
+    // 5 steps, a 10-minute pause, then 5 more steps at the same speed.
+    const before = line(5, 30);
+    const after = line(5, 30, before[before.length - 1].t + 600_000).map((p) => ({ ...p, lat: p.lat + 0.006 }));
+    const pace = recentPaceSecondsPerKm([...before, ...after]);
+    expect(pace).toBeGreaterThan(260);
+    expect(pace).toBeLessThan(280);
+  });
 });
 
 describe('crossedMilestone', () => {
