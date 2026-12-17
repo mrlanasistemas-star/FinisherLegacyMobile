@@ -73,7 +73,7 @@ export function MiniPlayer({ style }: { style?: StyleProp<ViewStyle> }) {
           </MiniButton>
           {status.playing || sessionActive ? (
             <MiniButton label={t('Siguiente mensaje')} onPress={nextTrack} disabled={!canNext}>
-              <SkipForward size={20} color={colors.foreground} fill={colors.foreground} strokeWidth={0} />
+              <SkipForward size={20} color={colors.foreground} fill={colors.foreground} strokeWidth={2} strokeLinecap="round" />
             </MiniButton>
           ) : (
             <MiniButton label={t('Cerrar reproductor')} onPress={stop}>

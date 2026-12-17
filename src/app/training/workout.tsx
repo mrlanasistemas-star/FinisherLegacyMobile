@@ -578,8 +578,8 @@ function CheersCard() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
         <SenderAvatar name={message.sender_name} icon={message.icon} size={48} highlight={status.playing} />
         <View style={{ flex: 1 }}>
-          <AppText variant="eyebrow" tone="subtle">
-            {status.playing ? t('Escuchando a tu equipo') : t('Mensaje de ánimo')}
+          <AppText variant="eyebrow" tone="subtle" numberOfLines={1}>
+            {status.playing ? t('Sonando ahora') : t('Mensaje de ánimo')}
           </AppText>
           <AppText variant="bodyStrong" numberOfLines={1}>
             {message.sender_name}
@@ -589,7 +589,7 @@ function CheersCard() {
           {status.playing ? <Pause size={18} color={colors.foreground} fill={colors.foreground} strokeWidth={0} /> : <Play size={18} color={colors.foreground} fill={colors.foreground} strokeWidth={0} style={{ marginLeft: 2 }} />}
         </RoundAction>
         <RoundAction label={t('Siguiente mensaje')} onPress={nextTrack} size={44}>
-          <SkipForward size={18} color={colors.foreground} fill={colors.foreground} strokeWidth={0} />
+          <SkipForward size={18} color={colors.foreground} fill={colors.foreground} strokeWidth={2} strokeLinecap="round" />
         </RoundAction>
       </View>
       {message.body ? (

@@ -268,7 +268,7 @@ export default function TrainingPlayerScreen() {
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                   <ControlButton label={t('Mensaje anterior')} onPress={previousTrack}>
-                    <SkipBack size={24} color={colors.foreground} fill={colors.foreground} strokeWidth={0} />
+                    <SkipBack size={24} color={colors.foreground} fill={colors.foreground} strokeWidth={2} strokeLinecap="round" />
                   </ControlButton>
                   <ControlButton label={t('Retroceder 15 segundos')} onPress={() => skipBy(-15)} disabled={needsUpdate}>
                     <SkipLabel icon={<RotateCcw size={30} color={colors.foreground} strokeWidth={1.6} />} />
@@ -304,7 +304,7 @@ export default function TrainingPlayerScreen() {
                     <SkipLabel icon={<RotateCw size={30} color={colors.foreground} strokeWidth={1.6} />} />
                   </ControlButton>
                   <ControlButton label={t('Siguiente mensaje')} onPress={nextTrack} disabled={!hasNext(queue)}>
-                    <SkipForward size={24} color={colors.foreground} fill={colors.foreground} strokeWidth={0} />
+                    <SkipForward size={24} color={colors.foreground} fill={colors.foreground} strokeWidth={2} strokeLinecap="round" />
                   </ControlButton>
                 </View>
 
