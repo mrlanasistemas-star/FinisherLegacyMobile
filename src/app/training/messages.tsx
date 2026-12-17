@@ -282,7 +282,7 @@ export default function TrainingMessagesScreen() {
         scrollY={scrollY}
         title={t('Mensajes de ánimo')}
         threshold={90}
-        left={<IconButton icon={ChevronLeft} label={t('Volver')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} size={26} />}
+        left={<IconButton icon={ChevronLeft} label={t('Volver')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} size={26} />}
         right={
           <>
             <IconButton icon={Link2} label={t('Compartir mi enlace')} onPress={() => router.push(SHARE_HREF)} />

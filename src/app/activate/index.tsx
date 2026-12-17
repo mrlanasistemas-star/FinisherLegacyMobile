@@ -144,7 +144,7 @@ export default function ActivateScreen() {
   function close() {
     if (state.step === 'session') return;
     if (router.canGoBack()) router.back();
-    else router.replace(authenticated ? '/' : '/welcome');
+    else router.replace(authenticated ? '/(tabs)' : '/welcome');
   }
 
   function goToAuth(screen: '/login' | '/register') {

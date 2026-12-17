@@ -59,7 +59,7 @@ export default function NfcTapScreen() {
 
   function close() {
     if (router.canGoBack()) router.back();
-    else router.replace(authenticated ? '/' : '/welcome');
+    else router.replace(authenticated ? '/(tabs)' : '/welcome');
   }
 
   function goToLogin(screen: '/login' | '/register') {
@@ -111,7 +111,7 @@ export default function NfcTapScreen() {
             <AppButton label={t('Reintentar')} variant="secondary" onPress={() => tag.refetch()} />
           </Message>
         ) : claimed ? (
-          <ClaimedConfirmation item={claimed} onDone={() => router.replace('/gear')} onHome={() => router.replace('/')} />
+          <ClaimedConfirmation item={claimed} onDone={() => router.replace('/gear')} onHome={() => router.replace('/(tabs)')} />
         ) : resolution.status === 'disabled' ? (
           <Message title={t('Este producto está desactivado')} body={t('Ya no está vinculado a ninguna historia. Si es tuyo y crees que es un error, escríbenos a hola@finisherlegacy.com.')} />
         ) : resolution.status === 'claimed' ? (

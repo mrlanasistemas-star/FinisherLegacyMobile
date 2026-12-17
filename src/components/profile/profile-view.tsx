@@ -128,7 +128,7 @@ export function ProfileView({ username, own }: ProfileViewProps) {
         <ErrorState
           error={notFound ? undefined : athlete.error}
           title={notFound ? t('Perfil no disponible') : undefined}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           message={notFound ? t('Este perfil no está disponible. Puede ser privado o ya no existir.') : t('No pudimos cargar este perfil.')}
           onRetry={notFound ? undefined : athlete.refetch}
         />

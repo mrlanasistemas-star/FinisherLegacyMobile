@@ -44,7 +44,7 @@ export default function TagScreen() {
 
   function close() {
     if (router.canGoBack()) router.back();
-    else router.replace(status === 'authenticated' ? '/' : '/welcome');
+    else router.replace(status === 'authenticated' ? '/(tabs)' : '/welcome');
   }
 
   function activate() {

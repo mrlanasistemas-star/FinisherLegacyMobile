@@ -26,7 +26,7 @@ interface TopBarProps {
 
 function defaultBack() {
   if (router.canGoBack()) router.back();
-  else router.replace('/');
+  else router.replace('/(tabs)');
 }
 
 /**

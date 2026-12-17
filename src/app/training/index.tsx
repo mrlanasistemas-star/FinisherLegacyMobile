@@ -120,7 +120,7 @@ export default function TrainingHubScreen() {
         contentContainerStyle={{ paddingTop: insets.top + spacing.xs, paddingBottom: insets.bottom + spacing.xxl, paddingHorizontal: spacing.lg, gap: spacing.xl }}
         refreshControl={<BrandRefreshControl refreshing={refreshing} onRefresh={refresh} progressViewOffset={insets.top} />}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: -spacing.xs }}>
-          <IconButton icon={ChevronLeft} label={t('Volver')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} size={26} />
+          <IconButton icon={ChevronLeft} label={t('Volver')} onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} size={26} />
         </View>
 
         <Reveal style={{ gap: 4, marginTop: -spacing.md }}>

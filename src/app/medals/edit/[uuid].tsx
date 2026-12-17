@@ -93,7 +93,7 @@ export default function EditMedalScreen() {
     return (
       <Screen>
         <TopBar title={t('Editar medalla')} />
-        <ErrorState message={t('No pudimos cargar esta medalla.')} onRetry={refetch} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <ErrorState message={t('No pudimos cargar esta medalla.')} onRetry={refetch} onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))} />
       </Screen>
     );
   }
