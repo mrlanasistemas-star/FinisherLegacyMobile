@@ -86,6 +86,17 @@ Requiere `ANDROID_SHA256_CERT_FINGERPRINTS` (PENDIENTE: SHA-256 de **Play App Si
 
 La app lo verifica por `android.intentFilters` con `autoVerify: true` (host `finisherlegacy.com`, `pathPrefix` `/n/`, `/t/`, `/reset-password/`, `/live/`, `/familia/invitacion/`).
 
+## QA en emulador (17 dic 2026)
+
+Probado en el emulador Android con el backend local: entrenamiento en vivo con GPS simulado (empezar, pausar, reanudar, segundo plano, terminar, resumen, historial, detalle, notas, compartir como momento), registrar actividad pasada, mensajes de ánimo (texto y voz enviados desde `/animo/{token}`, reproductor), lectura de `/t/{code}` (tarjeta de ánimo, pieza sin vender, código desconocido, historia), activación con código (pasos 2 a 4; sin NFC el emulador muestra «Tu teléfono no tiene NFC»), carrito (cantidad, quitar y deshacer), checkout y cancelación de pedido.
+
+Lo que este QA no pudo probar y queda pendiente:
+
+- **Pago con tarjeta (Stripe)**: el backend local no tiene llaves (`POST /orders/{uuid}/checkout-session` → 501, la app muestra «Pago en línea no disponible»). Con las llaves de prueba de Stripe en el `.env`, repetir: carrito → Pagar → tarjeta `4242 4242 4242 4242` → volver a la app → «Pago confirmado».
+- **Escritura NFC real**: solo en teléfono físico (Android con NFC y un iPhone). Activar un Tag con su código, acercarlo de nuevo y comprobar que abre la historia.
+- **Teléfono sin la app**: en el emulador `https://finisherlegacy.com/t/{code}` abre Chrome y hoy el sitio de producción responde **404** en `/t/…`: falta desplegar la web. Cuando esté publicada, el Tag sin app debe abrir la web con los botones a las tiendas.
+- **App Links verificados**: el emulador reporta el dominio sin verificar (estado 1024) porque falta `assetlinks.json` con el SHA-256 de Play App Signing (sección B).
+
 ## C. Recomendado (no bloquea)
 
 - Probar el APK `preview` (release con R8) antes de cada envío — [google-play.md › Paso 3](./google-play.md#paso-3--probar-el-build-release-antes-de-la-tienda-apk).
