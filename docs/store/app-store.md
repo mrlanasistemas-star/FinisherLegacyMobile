@@ -130,7 +130,7 @@ Apple calcula la edad (esperado: 13+ por la interacción entre usuarios). No la 
 | Identificadores | ID del dispositivo | Token de push |
 | Compras | Historial de compras | Pedidos y ampliaciones |
 
-**No** se declara: Información financiera › Pago (la tarjeta se captura en la página de OpenPay; Apple cobra los bienes digitales), Diagnósticos (no hay SDK de crash/analítica), Datos de uso, Contactos, Audio (la app no graba), Historial de navegación, Identificador de publicidad.
+**No** se declara: Información financiera › Pago (la tarjeta se captura en la página de pago de Stripe; Apple cobra los bienes digitales), Diagnósticos (no hay SDK de crash/analítica), Datos de uso, Contactos, Audio (la app no graba), Historial de navegación, Identificador de publicidad.
 
 Esta tabla es la misma que `app.config.ts › PRIVACY_MANIFEST › NSPrivacyCollectedDataTypes` — cambiarlas juntas.
 
@@ -151,7 +151,7 @@ Esta tabla es la misma que `app.config.ts › PRIVACY_MANIFEST › NSPrivacyColl
 
 ## Paso 11 — Compras dentro de la app (ampliación de fotos)
 
-Lo único digital que vende la app es **espacio extra de fotos para una historia**, **solo** con StoreKit (`expo-iap`), como exige la guía 3.1.1. Los bienes físicos se pagan con OpenPay en la web (3.1.3(e)). Detalle: backend `docs/renovacion/compras-dentro-de-app.md`.
+Lo único digital que vende la app es **espacio extra de fotos para una historia**, **solo** con StoreKit (`expo-iap`), como exige la guía 3.1.1. Los bienes físicos se pagan con Stripe en el checkout web (3.1.3(e)). Detalle: backend `docs/renovacion/compras-dentro-de-app.md`.
 
 - [ ] Business › **Paid Apps Agreement** firmado, con banco y formularios fiscales (estado *Active*) — PENDIENTE.
 - [ ] Mi app › Monetización › Compras dentro de la app › **+** › **Consumible**. ID permanente sugerido `com.finisherlegacy.app.fotos10`; localizaciones es-MX y en-US («10 fotos más» / «10 more photos»); precio; captura de la hoja de compra + nota para la revisión: «Adds photo slots to the user's Legacy story; consumable; delivered by our server after verification».

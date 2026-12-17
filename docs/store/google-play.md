@@ -229,7 +229,7 @@ Resultado esperado (lo decide IARC): «Mayores de 12 / Adolescentes» con «Los 
 | Actividad en la app › Otras acciones | Sí | Sí | Funcionalidad | Seguir, reaccionar, bloquear, reportar |
 | ID del dispositivo u otros IDs | Sí | Sí | Funcionalidad | Token de notificaciones push |
 
-**No** se recopila: información de pago (la tarjeta se captura en la página de OpenPay en el navegador; los bienes digitales los cobra Google), contactos, calendario, archivos, audio (la app no graba; los mensajes de voz los graban otras personas en la web), historial web, **diagnósticos / fallos** (no hay SDK de analítica ni de crash en `package.json`), ID de publicidad.
+**No** se recopila: información de pago (la tarjeta se captura en la página de pago de Stripe en el navegador; los bienes digitales los cobra Google), contactos, calendario, archivos, audio (la app no graba; los mensajes de voz los graban otras personas en la web), historial web, **diagnósticos / fallos** (no hay SDK de analítica ni de crash en `package.json`), ID de publicidad.
 Si algún día se agrega Sentry, Firebase Analytics o similar: actualiza esta tabla, la de [app-store.md](./app-store.md) y `app.config.ts › PRIVACY_MANIFEST` a la vez.
 
 ### 8.7 Declaraciones de permisos
@@ -248,7 +248,7 @@ Si algún día se agrega Sentry, Firebase Analytics o similar: actualiza esta ta
 
 ## Paso 9 — Productos integrados (ampliación de fotos)
 
-Lo único digital que vende la app es **espacio extra de fotos para una historia** («Ampliar espacio»), solo con **Google Play Billing** (`expo-iap`). Los bienes físicos (Tag, tarjeta de ánimo) se pagan con OpenPay en el checkout web. Detalle técnico: backend `docs/renovacion/compras-dentro-de-app.md`.
+Lo único digital que vende la app es **espacio extra de fotos para una historia** («Ampliar espacio»), solo con **Google Play Billing** (`expo-iap`). Los bienes físicos (Tag, tarjeta de ánimo) se pagan con Stripe en el checkout web. Detalle técnico: backend `docs/renovacion/compras-dentro-de-app.md`.
 
 - [ ] **Perfil de pagos** activo (Configuración › Perfil de pagos: banco e información fiscal) — PENDIENTE.
 - [ ] Haber subido un AAB con `expo-iap` (Paso 5): Play solo muestra «Monetizar › Productos» si el AAB incluye el permiso `BILLING`.

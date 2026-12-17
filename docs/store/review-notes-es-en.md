@@ -10,7 +10,7 @@
 - [ ] Reemplaza `<CORREO>` / `<CONTRASEÑA>` abajo con lo que imprime el comando.
 - [ ] Sube el video (guion al final) a YouTube como **no listado** y reemplaza `<VIDEO_URL>` — PENDIENTE.
 - [ ] **Compra dentro de la app:** en Administración › Cuotas debe haber un paquete de ampliación **activo y de alcance global** (la historia demo no tiene Tag, así que un paquete limitado a un producto no le aplica) con sus IDs de App Store / Google Play, y esos productos deben estar aprobados o «Listos para enviar». Si no, el botón «Ampliar espacio» no aparece.
-- [ ] OpenPay activo en producción (si no, el checkout muestra «El pago con tarjeta todavía no está activo»).
+- [ ] Stripe activo en producción (si no, el checkout muestra «El pago con tarjeta todavía no está activo»).
 - [ ] Pega el bloque en inglés en App Store Connect › App Review Information › Notes, y el bloque «Google Play — App access» en Play Console › Contenido de la app › Acceso a la app.
 
 Ruta para eliminar la cuenta dentro de la app (la piden ambas tiendas): **Perfil › ícono de engrane (Configuración) › Contraseña y cuenta › Eliminar mi cuenta** (`DELETE /api/v1/me/account`; pide la contraseña o escribir ELIMINAR). Web, sin la app: `https://finisherlegacy.com/eliminar-cuenta`.

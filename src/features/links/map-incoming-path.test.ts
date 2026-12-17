@@ -24,7 +24,7 @@ describe('mapIncomingPath', () => {
     expect(mapIncomingPath('finisherlegacy://stripe-redirect?payment_intent=pi_1')).toBeNull();
   });
 
-  it('sends the OpenPay checkout return to the order, never trusting it as a result', () => {
+  it('sends the web checkout return to the order, never trusting it as a result', () => {
     const uuid = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d';
     expect(mapIncomingPath(`finisherlegacy://checkout/return?order=${uuid}`)).toBe(`/orders/${uuid}`);
     expect(mapIncomingPath(`finisherlegacy://checkout/return?order=${uuid}&status=paid`)).toBe(`/orders/${uuid}`);

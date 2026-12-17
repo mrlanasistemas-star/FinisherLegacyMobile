@@ -1,15 +1,15 @@
 # Arquitectura de comercio (móvil)
 
-> **Actualización 2026-11-10 — pago con OpenPay, Stripe retirado de la app.** Lo que sigue sobre Stripe/PaymentSheet es histórico. Detalle y pasos de habilitación: `docs/renovacion/pagos.md` del repo web.
+> **Actualización 2026-12-17 — la pasarela del checkout web es Stripe** (antes OpenPay). La app no cambia: mismos endpoints y mismo deep link de regreso; solo cambia la página web que abre. El SDK nativo de Stripe (PaymentSheet) sigue retirado de la app; lo que sigue sobre PaymentSheet es histórico. Detalle y pasos de habilitación: `docs/renovacion/pagos.md` del repo web.
 >
 > ```
 > Checkout (crea Order) → POST /orders/{uuid}/checkout-session → {url, expires_at}
 >   → WebBrowser.openAuthSessionAsync(url, 'finisherlegacy://checkout/return', {preferEphemeralSession: true})
->   → formulario Openpay.js + 3-D Secure en la web (sesión limitada a ese pedido)
+>   → página de pago de Stripe + 3-D Secure en la web (sesión limitada a ese pedido)
 >   → regreso → GET /orders/{uuid} (con backoff) → pagado / en proceso / pendiente / falló / sin terminar
 > ```
 >
-> - Código: `src/api/payments.ts`, `src/payments/openpay-checkout.ts`, `src/payments/payment-flow.ts` (máquina de estados pura, con tests), `src/payments/checkout-return.ts`, `src/hooks/use-payment-flow.ts`.
+> - Código: `src/api/payments.ts`, `src/payments/web-checkout.ts`, `src/payments/payment-flow.ts` (máquina de estados pura, con tests), `src/payments/checkout-return.ts`, `src/hooks/use-payment-flow.ts`.
 > - El deep link de regreso no trae resultado y nunca se confía en él; `+native-intent` no navega mientras el checkout espera, y fuera de eso lleva a `/orders/{uuid}`.
 > - Solo productos físicos: el catálogo no trae `digital_photo`; un pedido con `app_payable: false` no muestra "Pagar" (sin enlazar a la web).
 > - `@stripe/stripe-react-native` desinstalado y fuera de `app.json`/`app.config.ts` (2026-11-20). **Requiere nueva build nativa.**
@@ -18,7 +18,7 @@
 > **Actualización 2026-11-20 — entrega, envío y cancelación.**
 >
 > - `GET /cart` trae (aditivo) `requires_shipping`, `delivery_options` (`pickup` / `shipping` con `fee_minor` calculado por el servidor, `ShippingRates`) y `last_shipping_address` para prellenar.
-> - El checkout envía `POST /checkout {delivery_method, phone, address_*, notes}` (`src/features/commerce/delivery.ts`, con tests; `components/delivery-form.tsx`). El servidor congela `shipping_minor` en el pedido y lo suma a `total_minor`, que es lo que cobra OpenPay. La app nunca envía montos.
+> - El checkout envía `POST /checkout {delivery_method, phone, address_*, notes}` (`src/features/commerce/delivery.ts`, con tests; `components/delivery-form.tsx`). El servidor congela `shipping_minor` en el pedido y lo suma a `total_minor`, que es lo que cobra la pasarela (Stripe). La app nunca envía montos.
 > - Idempotencia: una llave por cuerpo; el servidor solo recuerda respuestas exitosas, así que un 422 se corrige y se reintenta. La app crea llave nueva tras un 4xx o si cambia la dirección.
 > - `OrderResource` suma `shipping_minor`, `delivery {method, address}`, `shipment {carrier, tracking_number, shipped_at, delivered_at}` y `cancellable`.
 > - `POST /orders/{uuid}/cancel`: el comprador cancela un pedido sin pagar y sin cobro en curso (3-D Secure); libera stock y cupón. Si no se puede: 409 `ORDER_NOT_CANCELLABLE`.
@@ -60,7 +60,7 @@ También: `payable` (el servidor decide si todavía se puede pagar) y `expires_a
 
 `GET /orders` usa ahora paginación estándar `{data, links, meta}` (se quitó el workaround del cliente).
 
-## Por qué Stripe (y no OpenPay) en móvil
+## Por qué Stripe (y no OpenPay) en móvil (histórico)
 
 Ambos gateways existen y son reales en el backend. OpenPay requiere tokenizar la tarjeta con **Openpay.js** (web) y no tiene SDK nativo oficial para React Native; Stripe tiene SDK oficial compatible con Expo SDK 57 (`@stripe/stripe-react-native@0.64.0`, instalado con `expo install`), PaymentSheet con 3-D Secure, y su webhook ya estaba firmado y probado. `config('finisher.payments.api_gateway')` = `stripe` por defecto para `/api/v1`; la web conserva `default_gateway`.
 

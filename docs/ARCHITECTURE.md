@@ -2,7 +2,7 @@
 
 ## Stack
 
-Expo SDK 57 · React Native 0.86 · React 19 (React Compiler) · TypeScript · Expo Router (file-based, `src/app`, typed routes) · TanStack Query v5 (+ persistencia en AsyncStorage) · Axios · Zustand · React Hook Form + Zod · Expo SecureStore · Expo Image / Image Picker / Image Manipulator · Expo Video · Expo Notifications · Reanimated · Gesture Handler · `react-native-nfc-manager` (activación de Finisher Legacy Tags) · `expo-location` + `expo-task-manager` (seguimiento en vivo) · `expo-web-browser` (checkout OpenPay). Stripe (`@stripe/stripe-react-native`) y el inicio de sesión con Google/Apple se retiraron de la app.
+Expo SDK 57 · React Native 0.86 · React 19 (React Compiler) · TypeScript · Expo Router (file-based, `src/app`, typed routes) · TanStack Query v5 (+ persistencia en AsyncStorage) · Axios · Zustand · React Hook Form + Zod · Expo SecureStore · Expo Image / Image Picker / Image Manipulator · Expo Video · Expo Notifications · Reanimated · Gesture Handler · `react-native-nfc-manager` (activación de Finisher Legacy Tags) · `expo-location` + `expo-task-manager` (seguimiento en vivo) · `expo-web-browser` (checkout web con Stripe). El SDK nativo `@stripe/stripe-react-native` y el inicio de sesión con Google/Apple se retiraron de la app.
 
 **Estilos:** StyleSheet + design system en `src/theme/tokens.ts` (paleta del Manual de Identidad 2026: producto CLARO — Blanco Hueso/blanco, texto Negro Carbono, oro solo como acento; texto dorado sobre claro = `colors.accent` / Oro Profundo). Tipografía: Manrope (UI), Montserrat (títulos), Syncopate Bold (momentos de marca, solo mayúsculas). Logo único: `assets/images/brand/fl-monograma.png`. Movimiento en `src/components/motion/` (sin barril `index.ts`: se importa cada archivo directo — PressableScale, StaggerItem/listEntering, ScrollHeader, TiltCard, AnimatedCounter, BrandRefreshControl), todo en hilo UI y respetando Reduce Motion. `tailwind.config.js` refleja los tokens; NativeWind no se usa en pantallas.
 
@@ -36,8 +36,8 @@ src/
 ├── features/     # lógica por dominio (la parte pura, testeada): commerce/, links/map-incoming-path,
 │                 # nfc/ (activación + NDEF), notifications/, push/, social/, tracking/, training/
 ├── hooks/        # TanStack Query (query-keys.ts centraliza TODAS las claves)
-├── payments/     # payment-flow.ts (máquina de estados, testeada), openpay-checkout.ts y
-│                 # checkout-return.ts (checkout web OpenPay de un solo uso)
+├── payments/     # payment-flow.ts (máquina de estados, testeada), web-checkout.ts y
+│                 # checkout-return.ts (checkout web de un solo uso, pasarela Stripe)
 ├── providers/    # QueryProvider (persistencia + limpieza al cerrar sesión)
 ├── schemas/      # Zod (auth, profile, moment)
 ├── stores/       # Zustand: sesión, UI local, toasts
@@ -76,7 +76,7 @@ Recurso único: `{data, message, meta:{request_id}}`. Listas:
 
 ## Sesión y seguridad
 
-Token sólo en SecureStore. `useSessionBootstrap` valida con `GET /me` antes de ocultar el splash. El logger es silencioso en producción y nunca registra tokens, contraseñas, secretos de pago ni cuerpos de requests. Los datos de tarjeta nunca pasan por la app ni por Laravel: se escriben en el formulario Openpay.js del checkout web (navegador in-app) y OpenPay los tokeniza ahí.
+Token sólo en SecureStore. `useSessionBootstrap` valida con `GET /me` antes de ocultar el splash. El logger es silencioso en producción y nunca registra tokens, contraseñas, secretos de pago ni cuerpos de requests. Los datos de tarjeta nunca pasan por la app ni por Laravel: se escriben en la página de pago de Stripe abierta desde el checkout web (navegador in-app).
 
 ## Archivos (fotos y videos)
 
@@ -94,7 +94,7 @@ El atleta arma su recuerdo desde el teléfono. Rutas: `stories/index` (tarjetas)
 
 ## Enlaces
 
-`src/app/+native-intent.tsx` + `features/links/map-incoming-path.ts`: `finisherlegacy://athlete/u`, `finisherlegacy://moments/uuid`, `https://finisherlegacy.com/@u`, `/moments/uuid`, `/events/slug`, `/reset-password/{token}`, `/t/{code}` (Tag), `finisherlegacy://checkout/return?order=` (vuelta del checkout OpenPay → `/orders/{uuid}`); `/stripe-redirect` de builds antiguos se ignora sin navegar. Un enlace abierto sin sesión se guarda y se reproduce al iniciar sesión (`use-deep-links.ts`). Cualquier host `https` se acepta (el sistema sólo entrega a la app los dominios verificados; staging incluido).
+`src/app/+native-intent.tsx` + `features/links/map-incoming-path.ts`: `finisherlegacy://athlete/u`, `finisherlegacy://moments/uuid`, `https://finisherlegacy.com/@u`, `/moments/uuid`, `/events/slug`, `/reset-password/{token}`, `/t/{code}` (Tag), `finisherlegacy://checkout/return?order=` (vuelta del checkout web → `/orders/{uuid}`); `/stripe-redirect` de builds antiguos se ignora sin navegar. Un enlace abierto sin sesión se guarda y se reproduce al iniciar sesión (`use-deep-links.ts`). Cualquier host `https` se acepta (el sistema sólo entrega a la app los dominios verificados; staging incluido).
 
 ### NFC (spec §32–33, §88)
 

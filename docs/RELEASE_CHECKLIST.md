@@ -22,7 +22,7 @@ Estado real verificado — no se marca ✅ nada que no se haya confirmado.
 
 ## Plugins nativos (requieren development build / EAS, no Expo Go)
 
-- ✅ `expo-image-picker`, `expo-video`, `expo-audio`, `expo-location`, `expo-notifications`, `expo-secure-store`, `expo-iap`, `expo-build-properties`, `react-native-nfc-manager`. (`@stripe/stripe-react-native` retirado: pago web de OpenPay.)
+- ✅ `expo-image-picker`, `expo-video`, `expo-audio`, `expo-location`, `expo-notifications`, `expo-secure-store`, `expo-iap`, `expo-build-properties`, `react-native-nfc-manager`. (`@stripe/stripe-react-native` retirado: el pago es en el checkout web con Stripe.)
 
 ## Permisos
 
@@ -36,8 +36,8 @@ Estado real verificado — no se marca ✅ nada que no se haya confirmado.
 
 ## Configuración externa pendiente (lo único que el código no puede resolver)
 
-### Pagos — OpenPay y compras dentro de la app (backend)
-- OpenPay: llaves y webhook `https://finisherlegacy.com/api/webhooks/openpay` (backend `docs/PENDIENTES_EXTERNOS.md` §1, `docs/renovacion/pagos.md`).
+### Pagos — Stripe y compras dentro de la app (backend)
+- Stripe: llaves y webhook `https://finisherlegacy.com/api/webhooks/stripe` (backend admin → Configuración → Pagos, `docs/PENDIENTES_EXTERNOS.md`).
 - Compras dentro de la app: credenciales `APPLE_IAP_*` / `GOOGLE_PLAY_*` e IDs de producto en Admin › Límites y tarifas (backend `docs/renovacion/compras-dentro-de-app.md`).
 - Sin llaves: la app muestra "El pago con tarjeta todavía no está activo" y el pedido queda guardado; sin credenciales de tienda oculta «Ampliar espacio».
 
@@ -65,7 +65,7 @@ Estado real verificado — no se marca ✅ nada que no se haya confirmado.
 ## Seguridad cliente
 
 - ✅ Token sólo en SecureStore. ✅ Sin secretos en el bundle (la app no lleva llaves de pago).
-- ✅ Datos de tarjeta nunca pasan por la app ni por Laravel (Openpay.js tokeniza en la página de pago). ✅ Logger silencioso en producción.
+- ✅ Datos de tarjeta nunca pasan por la app ni por Laravel (Stripe captura la tarjeta en su página de pago). ✅ Logger silencioso en producción.
 - ✅ Caché persistido sólo de lectura y borrado al cerrar sesión.
 
 ## Quality gates (antes de cada build)

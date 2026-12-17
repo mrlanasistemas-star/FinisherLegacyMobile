@@ -6,7 +6,7 @@ import { AppError } from '@/api/errors';
 import { fetchOrder } from '@/api/orders';
 import { createCheckoutSession } from '@/api/payments';
 import { queryKeys } from '@/hooks/query-keys';
-import { openOpenPayCheckout } from '@/payments/openpay-checkout';
+import { openWebCheckout } from '@/payments/web-checkout';
 import { CONFIRM_POLL_DELAYS_MS, phaseAfterPolling, phaseFromOrder, phaseFromSessionError, type BrowserOutcome, type PaymentPhase } from '@/payments/payment-flow';
 import type { Order } from '@/types/models';
 import { describeCommerceError } from '@/utils/commerce-errors';
@@ -18,16 +18,16 @@ import { t } from '@/i18n';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Cart → Checkout → OpenPay (in-app browser) → Confirmation, end to end.
+ * Cart → Checkout → pasarela de pago (Stripe, in-app browser) → Confirmation, end to end.
  *
  * Idempotency: the checkout key is created once per cart attempt and reused
  * until an order exists (a timeout/double tap never creates two orders).
  * Each "Pagar" mints a fresh one-time checkout URL for the SAME order; the
- * backend resumes a pending OpenPay charge (3-D Secure) instead of charging
+ * backend resumes a pending charge (3-D Secure) instead of charging
  * twice.
  *
  * "Paid" is only ever set from the server (`GET /orders/{uuid}`, which
- * re-reads the charge from OpenPay) — never from the browser or its return
+ * re-reads the payment from the provider) — never from the browser or its return
  * deep link.
  */
 export function usePaymentFlow(initialOrder: Order | null = null) {
@@ -104,7 +104,7 @@ export function usePaymentFlow(initialOrder: Order | null = null) {
       setPhase('in_browser');
       let outcome: BrowserOutcome;
       try {
-        outcome = await openOpenPayCheckout(session);
+        outcome = await openWebCheckout(session);
       } catch {
         // The browser couldn't open — nothing was charged. Still ask the
         // server, in case a previous attempt settled meanwhile.

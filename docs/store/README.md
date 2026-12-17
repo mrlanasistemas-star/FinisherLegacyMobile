@@ -107,7 +107,7 @@ La carpeta `android/` local está en `.gitignore`: EAS regenera el proyecto nati
 | Política de privacidad y términos publicados | Hecho. PENDIENTE: revisión legal, razón social y domicilio. |
 | UGC (Apple 1.2): términos, filtro, reportar, bloquear, moderación | Hecho en código. PENDIENTE: moderación diaria real. |
 | Bienes digitales solo por IAP (Apple 3.1.1, Play Payments) | Hecho en código (`expo-iap`). PENDIENTE: productos y contratos en las tiendas. |
-| Bienes físicos con pago externo (Apple 3.1.3(e)) | Permitido. PENDIENTE: OpenPay en producción. |
+| Bienes físicos con pago externo (Apple 3.1.3(e)) | Permitido. PENDIENTE: Stripe en producción. |
 | Sign in with Apple (4.8) | No aplica: solo correo y contraseña. |
 | Cuenta demo (2.1) | Hecho: `php artisan app:review-account`. |
 | Ubicación / audio en segundo plano justificados | Hecho en notas. PENDIENTE: video. |

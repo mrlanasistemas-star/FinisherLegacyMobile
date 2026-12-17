@@ -823,11 +823,11 @@ export interface Order {
 }
 
 // ---------------------------------------------------------------------------
-// Payments — POST /orders/{uuid}/checkout-session (OpenPay web checkout)
+// Payments — POST /orders/{uuid}/checkout-session (web checkout / pasarela de pago)
 // ---------------------------------------------------------------------------
 
 /**
- * One-time URL to the OpenPay web checkout of ONE order, opened in an
+ * One-time URL to the web checkout (Stripe) of ONE order, opened in an
  * in-app browser. Single use, expires in minutes; carries no card data and
  * no key. `return_url` is the deep link the browser closes on — it never
  * carries a payment result (the app re-reads the order).

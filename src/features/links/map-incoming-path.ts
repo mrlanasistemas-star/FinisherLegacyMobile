@@ -14,7 +14,7 @@
  *   https://finisherlegacy.com/n/<token>   → /nfc/<token>   (legacy plate NFC tap)
  *   https://finisherlegacy.com/t/<code>    → /nfc/t/<code>  (Finisher Legacy Tag NFC tap)
  *   https://finisherlegacy.com/reset-password/<token>?email=… → /reset-password?token=…&email=…
- *   finisherlegacy://checkout/return?order=<uuid> → /orders/<uuid> (OpenPay in-app checkout closed;
+ *   finisherlegacy://checkout/return?order=<uuid> → /orders/<uuid> (in-app checkout closed;
  *                                            +native-intent stays put instead while the checkout screen waits)
  *   …/stripe-redirect                      → null (old Stripe builds' 3-D Secure return; stay put)
  *
@@ -41,7 +41,7 @@ export function mapIncomingPath(raw: string): string | null {
   const withoutScheme = raw.replace(/^finisherlegacy:\/\/\/?/i, '/').replace(/^https?:\/\/[^/?#]+/i, '');
   const path = withoutScheme.startsWith('/') ? withoutScheme : `/${withoutScheme}`;
 
-  // OpenPay in-app checkout return. Carries no payment result on purpose —
+  // In-app checkout (pasarela de pago) return. Carries no payment result on purpose —
   // the order screen re-reads the real status from the API.
   const checkoutReturn = path.match(/^\/checkout\/return\/?(?:\?(.*))?$/);
   if (checkoutReturn) {

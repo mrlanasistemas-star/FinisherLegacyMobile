@@ -3,7 +3,7 @@ import { isAwaitingCheckoutReturn } from '@/payments/checkout-return';
 
 /**
  * Rewrites incoming links before Expo Router sees them (see
- * `mapIncomingPath`). The OpenPay in-app checkout return
+ * `mapIncomingPath`). The in-app checkout return
  * (`finisherlegacy://checkout/return?order=…`) does not navigate while the
  * checkout screen is waiting for it (Android also delivers it as a deep
  * link; the in-app browser session consumes it) — otherwise it opens the

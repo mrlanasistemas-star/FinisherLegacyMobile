@@ -2,12 +2,12 @@ import type { Order, PaymentState } from '@/types/models';
 import { t } from '@/i18n';
 
 /**
- * The checkout → OpenPay in-app browser → confirmation state machine, kept
+ * The checkout → payment provider (in-app browser) → confirmation state machine, kept
  * pure so it can be tested without a browser. The rules it encodes:
  *
  *  - The app only ever shows "Pago confirmado" when the SERVER says the
- *    order is paid (`GET /orders/{uuid}`, which re-reads the charge from
- *    OpenPay). Coming back from the browser only means "confirming…".
+ *    order is paid (`GET /orders/{uuid}`, which re-reads the payment from
+ *    the provider). Coming back from the browser only means "confirming…".
  *  - The return deep link carries no result and is never trusted.
  *  - Closing the browser is not a failure: the order is kept and can be
  *    paid again (the backend resumes a pending 3-D Secure charge instead of
@@ -17,7 +17,7 @@ export type PaymentPhase =
   | 'review' // summary / unpaid order, nothing in flight
   | 'creating_order' // POST /checkout in flight
   | 'preparing' // POST /orders/{uuid}/checkout-session in flight
-  | 'in_browser' // OpenPay web checkout open in the in-app browser
+  | 'in_browser' // web checkout (pasarela de pago) open in the in-app browser
   | 'confirming' // browser closed, asking the server
   | 'paid'
   | 'processing' // bank still processing — final state arrives later
@@ -26,7 +26,7 @@ export type PaymentPhase =
   | 'cancelled' // athlete closed the browser before paying — can retry
   | 'expired' // order no longer payable — start over from the cart
   | 'not_app_payable' // digital goods: never paid in the app (store policies)
-  | 'unavailable'; // OpenPay not configured in this environment
+  | 'unavailable'; // payment provider not configured in this environment
 
 /** The in-app browser's verdict — never "paid", only how it closed. */
 export type BrowserOutcome = { type: 'returned' } | { type: 'closed' };

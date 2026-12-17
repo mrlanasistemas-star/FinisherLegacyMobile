@@ -12,7 +12,7 @@ Nada de esto lo resuelve el código: necesita tus cuentas, llaves, datos legales
 | 4 | PENDIENTE | **ASC App ID** (número de la app en App Store Connect) → `eas.json` (`REEMPLAZAR_ASC_APP_ID`) y `IOS_APP_STORE_ID` en el servidor. | `eas submit` iOS |
 | 5 | PENDIENTE | **Cuenta de servicio de Google Play** (JSON) con permiso de publicación → `./secrets/google-play-service-account.json` (no se versiona). Guía: https://docs.expo.dev/submit/android/ | `eas submit` Android |
 | 6 | PENDIENTE | **Primer AAB subido a mano** en Play Console (prueba interna). | Android |
-| 7 | PENDIENTE | **OpenPay en producción** con llaves reales y una compra de prueba. Si el revisor ve «El pago con tarjeta todavía no está activo», es rechazo por app incompleta (Apple 2.1). | Tienda |
+| 7 | PENDIENTE | **Stripe en producción** (llaves live + webhook) con llaves reales y una compra de prueba. Si el revisor ve «El pago con tarjeta todavía no está activo», es rechazo por app incompleta (Apple 2.1). | Tienda |
 | 8 | PENDIENTE | **Correo `hola@finisherlegacy.com` funcionando** (la app lo publica en Configuración › Acerca de y en los avisos de NFC). | Soporte, UGC 1.2 |
 | 9 | PENDIENTE | **Cuenta de revisión en producción**: `php artisan app:review-account revision@finisherlegacy.com` antes de cada envío; pegar las credenciales en ambas tiendas. Usa un correo que controles. | Revisores |
 | 10 | PENDIENTE | **Capturas reales** (teléfono o simulador) y **gráfico de funciones 1024×500** — [screenshots.md](./screenshots.md). | Fichas |
