@@ -683,6 +683,11 @@ export interface CartItem {
   portrait_design?: { uuid: string; title: string | null; template_label: string | null; thumb_url: string | null } | null;
   /** Additive: the cheer link a Tarjeta de ánimo line will open. */
   cheer_link?: { uuid: string; title: string } | null;
+  /** Additive: what `POST cart/items` needs to add this line back. */
+  product_variant_uuid?: string | null;
+  event_edition_id?: number | null;
+  legacy_plate_model_id?: number | null;
+  legacy_plate_model_uuid?: string | null;
 }
 
 export interface CartCoupon {
