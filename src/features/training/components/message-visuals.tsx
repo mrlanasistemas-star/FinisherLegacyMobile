@@ -52,7 +52,7 @@ export function SenderAvatar({ name, icon, size = 48, highlight = false }: Sende
         <View style={{ flex: 1, borderRadius: size / 2, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
           <AppText
             maxFontSizeMultiplier={1.1}
-            style={{ fontFamily: fontFamily.heading, fontSize: size * 0.34, color: colors.foreground, letterSpacing: 0.5 }}>
+            style={{ fontFamily: fontFamily.heading, fontSize: size * 0.34, lineHeight: Math.round(size * 0.34 * 1.3), color: colors.foreground, letterSpacing: 0.5 }}>
             {initialsOf(name)}
           </AppText>
         </View>
