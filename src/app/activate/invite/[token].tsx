@@ -45,7 +45,7 @@ export default function LinkInviteScreen() {
     router.push(screen);
   }
 
-  const title = data?.title?.trim() || t('un recuerdo');
+  const title = data?.story_title?.trim() || data?.title?.trim() || t('un recuerdo');
   const owner = data?.owner_first_name?.trim() || null;
 
   return (
@@ -123,7 +123,7 @@ export default function LinkInviteScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, minHeight: 200 },
-  cover: { width: '100%', aspectRatio: 16 / 10, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.black, alignItems: 'center', justifyContent: 'center' },
+  cover: { width: '100%', aspectRatio: 16 / 10, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.black, alignItems: 'flex-start', justifyContent: 'flex-end', padding: spacing.md },
   badge: {
     width: 56,
     height: 56,

@@ -7,7 +7,7 @@ export interface FailureCopy {
   title: string;
   body: string;
   /** Primary action label, if the screen should offer one. */
-  action: 'retry' | 'settings' | 'edit_code' | 'login' | 'none';
+  action: 'retry' | 'settings' | 'edit_code' | 'edit_link' | 'login' | 'none';
 }
 
 /** A function, not a table: the copy is resolved in the language active when it is shown. */
@@ -37,6 +37,19 @@ function apiCopy(code: string, serverMessage?: string): FailureCopy | undefined 
         title: t('El chip no coincide con tu código'),
         body: t('El código de tu tarjeta pertenece a otro Finisher Legacy. Acerca el que venía en el mismo empaque.'),
         action: 'retry',
+      };
+    // Linked cards (tarjetas encadenadas): the server's message says what to do; go back to the choice.
+    case 'LINK_INVITE_INVALID':
+      return { title: t('Esa invitación no existe'), body: serverMessage || t('Pide a quien te la mandó que te comparta el enlace otra vez.'), action: 'edit_link' };
+    case 'LINK_INVITE_EXPIRED':
+      return { title: t('La invitación ya no sirve'), body: serverMessage || t('Pide a quien te la mandó que te comparta una nueva.'), action: 'edit_link' };
+    case 'STORY_NOT_OWNED':
+      return { title: t('Ese recuerdo no es tuyo'), body: serverMessage || t('Elige uno de tus recuerdos o usa una invitación.'), action: 'edit_link' };
+    case 'TAG_LINK_LOCKED':
+      return {
+        title: t('Esta tarjeta ya está encadenada'),
+        body: serverMessage || t('Quedó encadenada para siempre. Si necesitas cambiarla, escríbenos a hola@finisherlegacy.com.'),
+        action: 'none',
       };
     default:
       return undefined;

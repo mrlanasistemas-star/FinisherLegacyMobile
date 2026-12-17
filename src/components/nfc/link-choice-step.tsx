@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import { Check, Link2, Sparkles, Ticket, UserRound, type LucideIcon } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
 import { PressableScale } from '@/components/motion/pressable-scale';
 import { Chip } from '@/components/ui/chip';
-import { HOLDER_NAME_MAX, type LinkChoice, type LinkChoiceProblem } from '@/features/nfc/link-mode';
-import { useLinkableStories } from '@/features/nfc/use-tag-links';
+import { HOLDER_NAME_MAX, normalizeInviteToken, type LinkChoice, type LinkChoiceProblem } from '@/features/nfc/link-mode';
+import { useLinkableStories, useLinkInvitePreview } from '@/features/nfc/use-tag-links';
 import { useI18n, type Translate } from '@/i18n';
 import type { LinkableStory, LinkMode } from '@/schemas/tag-link';
 import { colors, fontFamily, radius, spacing } from '@/theme/tokens';
@@ -33,7 +33,7 @@ function modeOptions(t: Translate): ModeOption[] {
 
 /** Quick picks for "¿Para quién es esta tarjeta?". */
 function holderSuggestions(t: Translate): string[] {
-  return [t('Para mí'), t('Papá'), t('Mamá'), t('Abuelo'), t('Abuela'), t('Tío'), t('Tía'), t('Hermano'), t('Hermana')];
+  return [t('Papá'), t('Mamá'), t('Abuelo'), t('Abuela'), t('Tío'), t('Tía'), t('Hermano'), t('Hermana')];
 }
 
 export function problemCopy(problem: LinkChoiceProblem, t: Translate): string | null {
@@ -107,6 +107,7 @@ export function LinkChoiceStep({ choice, onChange, problem }: { choice: LinkChoi
                     accessibilityLabel={t('Código o enlace de invitación')}
                     style={styles.input}
                   />
+                  <InvitePreview token={normalizeInviteToken(choice.inviteToken)} onTitle={(title) => title !== choice.storyTitle && set({ storyTitle: title })} />
                 </Animated.View>
               ) : null}
             </Animated.View>
@@ -142,6 +143,49 @@ export function LinkChoiceStep({ choice, onChange, problem }: { choice: LinkChoi
         </AppText>
       ) : null}
     </>
+  );
+}
+
+/** What the pasted invite opens ("«Mi primer maratón» · de Ana"), or why it can't be used. */
+function InvitePreview({ token, onTitle }: { token: string | null; onTitle: (title: string | null) => void }) {
+  const { t } = useI18n();
+  const preview = useLinkInvitePreview(token);
+  const title = preview.data?.story_title?.trim() || preview.data?.title?.trim() || null;
+  const valid = preview.data?.valid === true;
+
+  useEffect(() => {
+    if (valid) onTitle(title);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the invite itself changes
+  }, [valid, title]);
+
+  if (!token) return null;
+  if (preview.isPending) {
+    return (
+      <View style={[styles.inviteRow, { backgroundColor: colors.surfaceMuted }]}>
+        <ActivityIndicator size="small" color={colors.accent} />
+        <AppText variant="caption" tone="muted">
+          {t('Revisando la invitación…')}
+        </AppText>
+      </View>
+    );
+  }
+  if (!valid) {
+    return (
+      <View style={[styles.inviteRow, { backgroundColor: colors.destructiveWash }]}>
+        <AppText variant="caption" tone="destructive" style={{ flex: 1 }}>
+          {preview.error?.message || t('Esta invitación ya no está disponible')}
+        </AppText>
+      </View>
+    );
+  }
+  const owner = preview.data?.owner_first_name?.trim();
+  return (
+    <Animated.View entering={FadeIn.duration(200)} style={[styles.inviteRow, { backgroundColor: colors.goldWash }]}>
+      <Check size={16} color={colors.accent} strokeWidth={2.6} />
+      <AppText variant="caption" numberOfLines={2} style={{ flex: 1, color: colors.foreground }}>
+        {owner ? t('Abrirá «{title}», de {owner}', { title: title ?? t('un recuerdo'), owner }) : t('Abrirá «{title}»', { title: title ?? t('un recuerdo') })}
+      </AppText>
+    </Animated.View>
   );
 }
 
@@ -264,6 +308,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.card,
   },
   cover: { width: 52, height: 52, borderRadius: 10, borderCurve: 'continuous', backgroundColor: colors.surfaceMuted },
+  inviteRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs, minHeight: 40, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radius.md },
   pickerState: { minHeight: 52, alignItems: 'center', justifyContent: 'center', padding: spacing.sm, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
   input: {
     minHeight: 50,

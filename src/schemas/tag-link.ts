@@ -19,6 +19,7 @@ export const tagLinkSchema = z.object({
   type: z.enum(['story', 'athlete']).catch('story'),
   story_public_id: z.string().nullish(),
   athlete_slug: z.string().nullish(),
+  profile_url: z.string().nullish(),
   holder_name: z.string().nullish(),
   linked_at: z.string().nullish(),
   locked: z.boolean().optional(),
@@ -41,6 +42,8 @@ export const linkedTagSchema = z.object({
   holder_name: z.string().nullish(),
   linked_at: z.string().nullish(),
   last_tap_at: z.string().nullish(),
+  owner_first_name: z.string().nullish(),
+  mine: z.boolean().optional(),
 });
 
 export const linkInviteSchema = z.object({
@@ -50,7 +53,11 @@ export const linkInviteSchema = z.object({
 });
 
 export const linkInvitePreviewSchema = z.object({
+  /** Backend sends `story_title`; `title` kept as an alias. */
+  story_title: z.string().nullish(),
   title: z.string().nullish(),
+  holder_name: z.string().nullish(),
+  state: z.string().nullish(),
   owner_first_name: z.string().nullish(),
   cover_url: z.string().nullish(),
   valid: z.boolean(),

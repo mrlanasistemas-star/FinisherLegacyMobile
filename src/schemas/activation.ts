@@ -95,7 +95,12 @@ export const tagLookupSchema = z.object({
   owned_by_me: z.boolean(),
   tag: z
     .object({
-      collection: z.string().nullable().optional(),
+      // The API sends the collection as an object ({name, slug…}); older builds sent its name.
+      collection: z
+        .union([z.string(), z.object({ name: z.string().nullish() }).transform((c) => c.name ?? null)])
+        .nullable()
+        .optional()
+        .catch(null),
       design: z.object({
         product_name: z.string().nullable().optional(),
         variant_name: z.string().nullable().optional(),

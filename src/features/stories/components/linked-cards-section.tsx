@@ -15,6 +15,12 @@ import { colors, fontFamily, radius, spacing } from '@/theme/tokens';
 import { formatLongDate } from '@/utils/dates';
 import { haptics } from '@/utils/haptics';
 
+/** "••••-••••-NUNT" → "•••• NUNT": short enough to leave room for the last tap. */
+function shortSerial(serial: string | null | undefined): string | null {
+  const tail = serial?.split('-').pop()?.trim();
+  return tail ? `•••• ${tail}` : null;
+}
+
 function day(value: string | null | undefined): string | null {
   return value && /^\d{4}-\d{2}-\d{2}/.test(value) ? formatLongDate(value.slice(0, 10)) : null;
 }
@@ -107,10 +113,10 @@ function CardRow({ card, index }: { card: LinkedTag; index: number }) {
       </View>
       <View style={{ flex: 1, gap: 1 }}>
         <AppText variant="bodyStrong" numberOfLines={1}>
-          {holder ? t('Tarjeta de {holder}', { holder }) : t('Tarjeta {serial}', { serial: card.serial_masked ?? '' })}
+          {holder ? t('Tarjeta de {holder}', { holder }) : t('Tarjeta {serial}', { serial: shortSerial(card.serial_masked) ?? '' })}
         </AppText>
         <AppText variant="caption" tone="muted" numberOfLines={1}>
-          {[holder ? card.serial_masked : null, lastTap ? t('Último toque: {date}', { date: lastTap }) : since ? t('Desde {date}', { date: since }) : null].filter(Boolean).join(' · ')}
+          {[holder ? shortSerial(card.serial_masked) : null, lastTap ? t('Último toque: {date}', { date: lastTap }) : since ? t('Desde {date}', { date: since }) : null].filter(Boolean).join(' · ')}
         </AppText>
       </View>
     </Animated.View>

@@ -30,7 +30,7 @@ function formatCode(code: string): string {
 export default function ActivationSuccessScreen() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { tagCode = '', storyUrl, editUrl, storyId, cheerTitle, linked, linkedTitle, holder, athlete } = useLocalSearchParams<{
+  const { tagCode = '', storyUrl, editUrl, storyId, cheerTitle, linked, linkedTitle, holder, athlete, own } = useLocalSearchParams<{
     tagCode?: string;
     storyUrl?: string;
     editUrl?: string;
@@ -41,7 +41,11 @@ export default function ActivationSuccessScreen() {
     linkedTitle?: string;
     holder?: string;
     athlete?: string;
+    /** `0` when the linked memory belongs to someone else (invite). */
+    own?: string;
   }>();
+  const othersStory = linked === 'story' && own === '0';
+  const cardWebUrl = /^[A-Za-z0-9]{8,24}$/.test(tagCode) ? `${webOrigin.scheme}://${webOrigin.host}/t/${tagCode}` : null;
   const linkedTo = linked === 'story' || linked === 'profile' ? linked : null;
   const athleteSlug = athlete && /^[A-Za-z0-9_.-]+$/.test(athlete) ? athlete : null;
   // Tarjeta de ánimo NFC: no story — it opens the cheer link it was bound to.
@@ -78,7 +82,7 @@ export default function ActivationSuccessScreen() {
           <AppText variant="label" style={{ color: colors.accent, letterSpacing: 2.5 }}>
             {cheerCard ? t('ACTIVADA') : linkedTo ? t('ENCADENADA') : t('ACTIVADO')}
           </AppText>
-          <AppText variant="title" align="center" accessibilityRole="header">
+          <AppText variant="title" align="center" accessibilityRole="header" style={linkedTo ? { fontSize: 24, lineHeight: 30 } : undefined}>
             {cheerCard ? t('Tu Tarjeta de ánimo está lista') : linkedTo ? linkedHeadline(t, linkedTo, linkedTitle, holder) : t('Tu Finisher Legacy ya es tuyo')}
           </AppText>
           {linkedTo ? (
@@ -111,7 +115,9 @@ export default function ActivationSuccessScreen() {
           <StepButton label={t('Ver mis tarjetas')} onPress={() => router.replace('/training/share' as Href)} />
         ) : (
           <>
-            {linkedTo === 'story' && nativeStory ? (
+            {othersStory && cardWebUrl ? (
+              <StepButton label={t('Ver el recuerdo')} onPress={() => void WebBrowser.openBrowserAsync(cardWebUrl)} />
+            ) : linkedTo === 'story' && nativeStory ? (
               <StepButton label={t('Ver el recuerdo')} onPress={() => router.replace(`/stories/${nativeStory}` as Href)} />
             ) : linkedTo === 'profile' && athleteSlug ? (
               <StepButton label={t('Ver mi perfil')} onPress={() => router.replace(`/athlete/${athleteSlug}` as Href)} />
@@ -130,7 +136,7 @@ function linkedHeadline(t: ReturnType<typeof useI18n>['t'], to: 'story' | 'profi
   const who = holder?.trim();
   const story = title?.trim();
   if (to === 'profile') return who ? t('Tarjeta encadenada a tu perfil · para {holder}', { holder: who }) : t('Tarjeta encadenada a tu perfil');
-  if (story) return who ? t('Tarjeta encadenada a {story} · para {holder}', { story, holder: who }) : t('Tarjeta encadenada a {story}', { story });
+  if (story) return who ? t('Tarjeta encadenada a «{story}» · para {holder}', { story, holder: who }) : t('Tarjeta encadenada a «{story}»', { story });
   return who ? t('Tarjeta encadenada al recuerdo · para {holder}', { holder: who }) : t('Tarjeta encadenada al recuerdo');
 }
 

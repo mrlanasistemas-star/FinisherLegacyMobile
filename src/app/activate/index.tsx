@@ -46,6 +46,8 @@ interface CheerChoice {
   setPurpose: (purpose: Purpose) => void;
   linkUuid: string | null;
   setLinkUuid: (uuid: string | null) => void;
+  /** Opened from a linked-card invite: it is a memory card, no "Tarjeta de ánimo" switch. */
+  storyOnly?: boolean;
 }
 
 /**
@@ -68,7 +70,7 @@ export default function ActivateScreen() {
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const [purpose, setPurpose] = useState<Purpose>('story');
   const [cheerLinkUuid, setCheerLinkUuid] = useState<string | null>(null);
-  const cheer: CheerChoice = { purpose, setPurpose, linkUuid: cheerLinkUuid, setLinkUuid: setCheerLinkUuid };
+  const cheer: CheerChoice = { purpose, setPurpose, linkUuid: cheerLinkUuid, setLinkUuid: setCheerLinkUuid, storyOnly: !!params.invite };
   // Linked cards: several cards of the same medal can open one memory.
   const [linkChoice, setLinkChoice] = useState<LinkChoice>(() => initialLinkChoice(params.invite));
   const [linkProblem, setLinkProblem] = useState<LinkChoiceProblem>(null);
@@ -125,8 +127,10 @@ export default function ActivateScreen() {
             ...(linked
               ? [
                   ['linked', result.link?.type === 'athlete' || linkChoice.mode === 'link_profile' ? 'profile' : 'story'],
-                  ['linkedTitle', linkChoice.mode === 'link_story' ? (linkChoice.storyTitle ?? '') : ''],
+                  ['linkedTitle', linkChoice.mode === 'link_story' || linkChoice.mode === 'link_invite' ? (linkChoice.storyTitle ?? '') : ''],
                   ['athlete', result.link?.athlete_slug ?? ''],
+                  // Someone else's memory (invite): their story is opened through this card's own /t/{code}.
+                  ['own', result.story?.edit_url ? '1' : '0'],
                 ]
               : []),
             ...(holder ? [['holder', holder]] : []),
@@ -272,6 +276,12 @@ function linkConfirmDescription(choice: LinkChoice, t: Translate): string {
     return holder
       ? t('La tarjeta de {holder} abrirá tu perfil de atleta para siempre. Este vínculo no se puede cambiar después.', { holder })
       : t('Esta tarjeta abrirá tu perfil de atleta para siempre. Este vínculo no se puede cambiar después.');
+  }
+  if (choice.mode === 'link_invite' && choice.storyTitle) {
+    const story = choice.storyTitle;
+    return holder
+      ? t('La tarjeta de {holder} abrirá «{story}» para siempre. Este vínculo no se puede cambiar después.', { holder, story })
+      : t('Esta tarjeta abrirá «{story}» para siempre. Este vínculo no se puede cambiar después.', { story });
   }
   if (choice.mode === 'link_invite') {
     return holder
@@ -489,7 +499,7 @@ function CodeStep({ state, dispatch, cheer, onSubmit }: { state: WizardState; di
   const [focused, setFocused] = useState(false);
   return (
     <>
-      <View style={{ gap: spacing.xs }}>
+      <View style={{ gap: spacing.xs, display: cheer.storyOnly ? 'none' : 'flex' }}>
         <AppText variant="caption" tone="muted" style={{ fontFamily: fontFamily.semibold }}>
           {t('¿Qué vas a activar?')}
         </AppText>
@@ -624,6 +634,7 @@ function Footer({
           {copy.action === 'settings' ? <StepButton label={t('Abrir ajustes de NFC')} onPress={() => nativeNfcDriver().openSettings()} /> : null}
           {copy.action === 'settings' ? <StepButton label={t('Ya lo encendí')} variant="secondary" onPress={() => dispatch({ type: 'retry' })} /> : null}
           {copy.action === 'edit_code' ? <StepButton label={t('Corregir código')} onPress={() => dispatch({ type: 'edit_code' })} /> : null}
+          {copy.action === 'edit_link' ? <StepButton label={t('Cambiar qué abrirá')} onPress={() => dispatch({ type: 'back' })} /> : null}
           {copy.action === 'login' ? <StepButton label={t('Iniciar sesión')} onPress={() => goToAuth('/login')} /> : null}
           {copy.action === 'none' ? <StepButton label={t('Volver')} variant="secondary" onPress={() => dispatch({ type: 'edit_code' })} /> : null}
         </>

@@ -70,10 +70,10 @@ export async function createLinkInvite(publicId: string, input: { holder_name?: 
   }
 }
 
-/** `DELETE /stories/{id}/link-invites/{token}` — the invite stops working at once. */
-export async function revokeLinkInvite(publicId: string, token: string): Promise<void> {
+/** `DELETE /link-invites/{token}` — the invite stops working at once. */
+export async function revokeLinkInvite(token: string): Promise<void> {
   try {
-    await apiClient.delete(`${story(publicId)}/link-invites/${encodeURIComponent(token)}`);
+    await apiClient.delete(`link-invites/${encodeURIComponent(token)}`);
   } catch (error) {
     throw toAppError(error);
   }

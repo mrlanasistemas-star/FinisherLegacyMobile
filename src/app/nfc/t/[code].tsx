@@ -49,8 +49,14 @@ export default function TagScreen() {
   // Linked card (tarjeta encadenada): opens its memory / profile directly, whoever taps it.
   const link = tag?.link ?? null;
   const holder = link?.holder_name?.trim() || null;
-  const linkedPath = linkedDestination(link);
-  const linkedWebUrl = link?.type === 'athlete' && link.athlete_slug ? `${webOrigin.scheme}://${webOrigin.host}/@${link.athlete_slug}` : storyUrl;
+  const signedIn = status === 'authenticated';
+  // In the app only when this person may see it (`story_public_id` comes back only then); the web otherwise.
+  const linkedPath = signedIn && link && (link.type === 'athlete' || tag?.story_public_id) ? linkedDestination(link) : null;
+  const linkedWebUrl = link
+    ? link.type === 'athlete'
+      ? (ownUrl(link.profile_url) ?? (link.athlete_slug ? `${webOrigin.scheme}://${webOrigin.host}/@${link.athlete_slug}` : null))
+      : (storyUrl ?? (tag ? `${webOrigin.scheme}://${webOrigin.host}/t/${tag.code}` : null))
+    : null;
   const webTagUrl = tag && !animoUrl && !isCheer && !storyUrl && !tag.can_activate && !tag.owned_by_me && tag.status === 'taken' ? `${webOrigin.scheme}://${webOrigin.host}/t/${tag.code}` : null;
 
   function close() {
@@ -67,21 +73,21 @@ export default function TagScreen() {
     router.replace('/activate' as Href);
   }
 
-  // Open the linked destination once: in the app for its owner (signed in), on the web for anyone else.
+  // Open the linked destination once: in the app when signed in and allowed to see it, on the web otherwise.
   const opened = useRef(false);
   useEffect(() => {
     if (!tag || !link || opened.current) return;
-    if (status === 'authenticated' && tag.owned_by_me && linkedPath) {
+    if (linkedPath) {
       opened.current = true;
       router.replace(linkedPath as Href);
     } else if (linkedWebUrl) {
       opened.current = true;
       WebBrowser.openBrowserAsync(linkedWebUrl).catch(() => {});
     }
-  }, [tag, link, linkedPath, linkedWebUrl, status]);
+  }, [tag, link, linkedPath, linkedWebUrl]);
 
   function openLinked() {
-    if (status === 'authenticated' && tag?.owned_by_me && linkedPath) router.replace(linkedPath as Href);
+    if (linkedPath) router.replace(linkedPath as Href);
     else if (linkedWebUrl) WebBrowser.openBrowserAsync(linkedWebUrl).catch(() => {});
   }
 
@@ -102,7 +108,7 @@ export default function TagScreen() {
                 onPress={() => WebBrowser.openBrowserAsync(animoUrl).catch(() => {})}
               />
             ) : null}
-            {link && (linkedWebUrl || (tag.owned_by_me && linkedPath)) ? (
+            {link && (linkedWebUrl || linkedPath) ? (
               <StepButton label={link.type === 'athlete' ? t('Ver perfil') : t('Ver historia')} onPress={openLinked} />
             ) : storyUrl ? (
               <StepButton label={t('Ver historia')} onPress={() => WebBrowser.openBrowserAsync(storyUrl)} />
