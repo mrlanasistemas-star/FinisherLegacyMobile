@@ -202,6 +202,7 @@ function OrderDetail({ order, refreshing, onRefresh }: { order: Order; refreshin
         title={t('¿Cancelar este pedido?')}
         description={t('Liberamos las piezas apartadas y no se te cobrará nada. Si quieres comprar después, haces un pedido nuevo.')}
         confirmLabel={t('Cancelar pedido')}
+        cancelLabel={t('Conservar pedido')}
         loading={cancelling}
         onConfirm={cancel}
         onCancel={() => setConfirmCancel(false)}

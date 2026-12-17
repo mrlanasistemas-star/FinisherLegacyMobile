@@ -13,6 +13,8 @@ interface ConfirmDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  /** Label of the way out; defaults to "Cancelar" (override when the action itself says "Cancelar…"). */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   destructive?: boolean;
@@ -29,6 +31,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel,
+  cancelLabel,
   onConfirm,
   onCancel,
   destructive = true,
@@ -75,7 +78,7 @@ export function ConfirmDialog({
           </View>
           <View style={{ gap: spacing.sm }}>
             <AppButton label={confirmLabel} variant={destructive ? 'destructive' : 'primary'} onPress={onConfirm} loading={loading} />
-            <AppButton label={t('Cancelar')} variant="ghost" onPress={onCancel} disabled={loading} />
+            <AppButton label={cancelLabel ?? t('Cancelar')} variant="ghost" onPress={onCancel} disabled={loading} />
           </View>
         </Animated.View>
       </View>
