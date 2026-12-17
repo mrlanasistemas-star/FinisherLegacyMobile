@@ -2114,5 +2114,7 @@
     "Creando pedido": "Creating order",
     "Pago seguro": "Secure payment",
     "Confirmando": "Confirming",
-    "+{count} más": "+{count} more"
+    "+{count} más": "+{count} more",
+    "Deshacer": "Undo",
+    "Actualizando el total…": "Updating total…"
 }

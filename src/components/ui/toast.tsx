@@ -1,14 +1,15 @@
 import { CheckCircle2, TriangleAlert } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
 import { GlassSurface } from '@/components/brand/glass-surface';
 
-import { useToastStore, type ToastTone } from '@/stores/toastStore';
-import { colors, radius, spacing } from '@/theme/tokens';
+import { ACTION_TOAST_MS, useToastStore, type ToastTone } from '@/stores/toastStore';
+import { colors, fontFamily, radius, spacing } from '@/theme/tokens';
+import { haptics } from '@/utils/haptics';
 
 const AUTO_DISMISS_MS = 2600;
 
@@ -32,26 +33,43 @@ export function ToastHost() {
 
   useEffect(() => {
     if (!toast) return;
-    const timer = setTimeout(dismiss, AUTO_DISMISS_MS);
+    const timer = setTimeout(dismiss, toast.action ? ACTION_TOAST_MS : AUTO_DISMISS_MS);
     return () => clearTimeout(timer);
   }, [toast, dismiss]);
 
   if (!toast) return null;
 
   const Icon = ICONS[toast.tone];
+  const action = toast.action;
 
   return (
     <Animated.View
+      key={toast.id}
       entering={FadeInDown.duration(220)}
       exiting={FadeOutDown.duration(180)}
-      pointerEvents="none"
+      pointerEvents={action ? 'box-none' : 'none'}
+      accessibilityLiveRegion="polite"
       style={{ position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: insets.bottom + 84 }}>
       <GlassSurface rounded={false} intensity={60} style={{ borderRadius: radius.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.sm, paddingHorizontal: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: action ? spacing.xxs : spacing.sm, paddingLeft: spacing.md, paddingRight: action ? spacing.xxs : spacing.md }}>
           {Icon ? <Icon color={ICON_COLORS[toast.tone]} size={18} /> : null}
-          <AppText variant="bodyStrong" style={{ flex: 1 }}>
+          <AppText variant="bodyStrong" style={{ flex: 1, paddingVertical: action ? spacing.xs : 0 }} numberOfLines={2}>
             {toast.message}
           </AppText>
+          {action ? (
+            <Pressable
+              onPress={() => {
+                haptics.selection();
+                dismiss();
+                action.onPress();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+              hitSlop={8}
+              style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radius.md, backgroundColor: pressed ? colors.goldWash : 'transparent' })}>
+              <AppText style={{ fontFamily: fontFamily.bold, fontSize: 15, color: colors.accent }}>{action.label}</AppText>
+            </Pressable>
+          ) : null}
         </View>
       </GlassSurface>
     </Animated.View>

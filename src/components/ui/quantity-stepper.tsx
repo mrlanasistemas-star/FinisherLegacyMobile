@@ -1,5 +1,7 @@
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
+import Animated, { FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, useReducedMotion } from 'react-native-reanimated';
 
 import { AppText } from '@/components/app-text';
 import { PressableScale } from '@/components/motion/pressable-scale';
@@ -22,6 +24,14 @@ export function QuantityStepper({ value, onChange, min = 1, max = 20, disabled, 
   const size = compact ? 32 : 40;
   const atMin = value <= min;
   const DecrementIcon = atMin && onRemove ? Trash2 : Minus;
+  const reduceMotion = useReducedMotion();
+  // The number rolls up when it grows and down when it shrinks.
+  const [previous, setPrevious] = useState(value);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  if (previous !== value) {
+    setDirection(value > previous ? 1 : -1);
+    setPrevious(value);
+  }
 
   const button = (icon: typeof Minus, label: string, onPress: () => void, isDisabled: boolean) => {
     const Icon = icon;
@@ -64,7 +74,15 @@ export function QuantityStepper({ value, onChange, min = 1, max = 20, disabled, 
         () => (atMin && onRemove ? onRemove() : onChange(value - 1)),
         !!disabled || (atMin && !onRemove),
       )}
-      <AppText style={{ fontFamily: fontFamily.semibold, fontSize: 15, minWidth: 22, textAlign: 'center' }}>{value}</AppText>
+      <View style={{ minWidth: 22, height: size, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <Animated.View
+          key={value}
+          entering={reduceMotion ? undefined : (direction > 0 ? FadeInUp : FadeInDown).springify().damping(16).stiffness(260)}
+          exiting={reduceMotion ? undefined : (direction > 0 ? FadeOutUp : FadeOutDown).duration(140)}
+          style={{ position: 'absolute' }}>
+          <AppText style={{ fontFamily: fontFamily.semibold, fontSize: 15, textAlign: 'center' }}>{value}</AppText>
+        </Animated.View>
+      </View>
       {button(Plus, t('Aumentar cantidad'), () => onChange(value + 1), !!disabled || value >= max)}
     </View>
   );

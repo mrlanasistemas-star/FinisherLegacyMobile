@@ -1,5 +1,5 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
@@ -15,7 +15,7 @@ import { colors, radius, spacing } from '@/theme/tokens';
 
 interface SkeletonProps {
   width?: number | `${number}%`;
-  height?: number;
+  height?: number | `${number}%`;
   radius?: number;
   style?: StyleProp<ViewStyle>;
 }
@@ -85,4 +85,102 @@ export function SkeletonRow({ style }: { style?: StyleProp<ViewStyle> }) {
       </View>
     </View>
   );
+}
+
+const cardFrame: ViewStyle = {
+  backgroundColor: colors.card,
+  borderRadius: radius.lg,
+  borderCurve: 'continuous',
+  borderWidth: 1,
+  borderColor: colors.hairline,
+  overflow: 'hidden',
+};
+
+/** Store grid placeholder: `rows` × `columns` image-first tiles (4:5 media + name + price). */
+export function SkeletonProductGrid({ rows = 2, columns = 2, gap = spacing.md, style }: { rows?: number; columns?: number; gap?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ gap: spacing.lg }, style]}>
+      {Array.from({ length: rows }, (_, row) => (
+        <View key={row} style={{ flexDirection: 'row', gap }}>
+          {Array.from({ length: columns }, (__, column) => (
+            <View key={column} style={{ flex: 1, gap: spacing.xs }}>
+              <View style={{ aspectRatio: 4 / 5, borderRadius: 16, overflow: 'hidden' }}>
+                <Skeleton height="100%" radius={0} />
+              </View>
+              <Skeleton width="80%" height={14} />
+              <Skeleton width="40%" height={12} />
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Cart / order line placeholder: product thumbnail + name/details + trailing amount. */
+export function SkeletonCartRow({ thumbWidth = 76, thumbHeight = 92, style }: { thumbWidth?: number; thumbHeight?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ flexDirection: 'row', gap: spacing.md, padding: spacing.md }, style]}>
+      <Skeleton width={thumbWidth} height={thumbHeight} radius={12} />
+      <View style={{ flex: 1, justifyContent: 'space-between' }}>
+        <View style={{ gap: spacing.xs }}>
+          <Skeleton width="75%" height={15} />
+          <Skeleton width="45%" height={12} />
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Skeleton width={96} height={32} radius={16} />
+          <Skeleton width={64} height={14} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** "Mis pedidos" row placeholder: order number + date, status pill, total. */
+export function SkeletonOrderRow({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[cardFrame, { padding: spacing.md, gap: spacing.sm }, style]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Skeleton width="42%" height={15} />
+        <Skeleton width={76} height={22} radius={11} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: spacing.xs }}>
+        <Skeleton width={40} height={48} radius={10} />
+        <Skeleton width={40} height={48} radius={10} />
+        <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-end', gap: 6 }}>
+          <Skeleton width="38%" height={11} />
+          <Skeleton width="30%" height={15} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Feed post placeholder: author row, media block, caption lines and action bar. */
+export function SkeletonFeedCard({ mediaHeight = 240, style }: { mediaHeight?: number; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[cardFrame, style]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.md }}>
+        <Skeleton width={40} height={40} radius={20} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Skeleton width="45%" height={13} />
+          <Skeleton width="25%" height={11} />
+        </View>
+      </View>
+      <Skeleton height={mediaHeight} radius={0} />
+      <View style={{ padding: spacing.md, gap: spacing.xs }}>
+        <Skeleton width="90%" height={13} />
+        <Skeleton width="60%" height={13} />
+        <View style={{ flexDirection: 'row', gap: spacing.md, marginTop: spacing.xs }}>
+          <Skeleton width={52} height={20} radius={10} />
+          <Skeleton width={52} height={20} radius={10} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** A full-width list of `count` placeholders rendered by `render(index)` — a loading screen body. */
+export function SkeletonList({ count = 4, gap = spacing.md, render, style }: { count?: number; gap?: number; render: (index: number) => ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ gap }, style]}>{Array.from({ length: count }, (_, index) => <View key={index}>{render(index)}</View>)}</View>;
 }

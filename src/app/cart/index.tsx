@@ -1,40 +1,60 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { Lock, Nfc, ShoppingCart, Tag, Trash2, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { FadeIn, FadeOutLeft, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { removeCartItem } from '@/api/cart';
 import { AppError } from '@/api/errors';
 import { AppButton } from '@/components/app-button';
 import { AppText } from '@/components/app-text';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { FormInput } from '@/components/form-input';
-import { StaggerItem } from '@/components/motion/reveal';
-import { SkeletonRow } from '@/components/skeleton';
+import { BrandRefreshControl } from '@/components/motion/brand-refresh-control';
+import { listEntering } from '@/components/motion/reveal';
+import { Skeleton, SkeletonCartRow } from '@/components/skeleton';
 import { InlineError } from '@/components/ui/inline-error';
 import { QuantityStepper } from '@/components/ui/quantity-stepper';
 import { StickyFooter } from '@/components/ui/sticky-footer';
 import { TopBar } from '@/components/ui/top-bar';
 import { CartItemThumb } from '@/features/commerce/components/cart-item-thumb';
 import { DEFAULT_MAX_QUANTITY, maxQuantityFor } from '@/features/commerce/variant-options';
-import { cartItemCount, useApplyCartCoupon, useCart, useRemoveCartCoupon, useRemoveCartItem, useUpdateCartItem } from '@/hooks/use-cart';
+import { useApplyCartCoupon, useCart, useRemoveCartCoupon, useUpdateCartItem } from '@/hooks/use-cart';
+import { queryKeys } from '@/hooks/query-keys';
+import { useResponsive } from '@/hooks/use-responsive';
 import { useI18n } from '@/i18n';
-import { showToast } from '@/stores/toastStore';
+import { ACTION_TOAST_MS, dismissToast, showToast } from '@/stores/toastStore';
 import { colors, fontFamily, radius, shadows, spacing } from '@/theme/tokens';
 import type { CartItem } from '@/types/models';
 import { describeCommerceError } from '@/utils/commerce-errors';
+import { haptics } from '@/utils/haptics';
 import { formatMoney } from '@/utils/money';
+
+/** Content never stretches edge to edge on big screens. */
+const MAX_CONTENT_WIDTH = 640;
 
 /**
  * The cart shows what the server computed — prices, discount, totals are
  * never recalculated here. Quantity at 1 turns the minus into a trash;
  * rows can also be swiped away.
+ *
+ * Removing a line can be undone: the row leaves at once, but the DELETE is
+ * only sent when the "Deshacer" toast expires (or right before checkout /
+ * when leaving the screen). The API can't faithfully re-create a line
+ * (variant, Portarretrato design, cheer link…), so undo never re-adds —
+ * it simply cancels the pending delete. While a delete is pending the
+ * totals show a placeholder instead of a stale server number.
  */
 export default function CartScreen() {
   const { t } = useI18n();
   const { data: cart, isPending, isError, error, refetch } = useCart();
+  const queryClient = useQueryClient();
+  const reduceMotion = useReducedMotion();
+  const { isCompact } = useResponsive();
   const applyCoupon = useApplyCartCoupon();
   const removeCoupon = useRemoveCartCoupon();
   const [couponCode, setCouponCode] = useState('');
@@ -53,8 +73,105 @@ export default function CartScreen() {
     }
   }
 
-  const blockingItem = cart?.items.some((item) => !item.in_stock || !item.price_available) ?? false;
-  const count = cartItemCount(cart);
+  // ----- Deferred removal (undo) -----
+  const [pendingRemoval, setPendingRemoval] = useState<number[]>([]);
+  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  const toastIds = useRef(new Map<number, number>());
+  const [flushing, setFlushing] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  function forget(id: number) {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    toastIds.current.delete(id);
+  }
+
+  function restore(id: number) {
+    setPendingRemoval((current) => current.filter((pending) => pending !== id));
+  }
+
+  async function commitRemoval(id: number) {
+    forget(id);
+    try {
+      // Straight to the API (no mutation haptic): the tap already got its
+      // feedback when the row left, seconds ago.
+      queryClient.setQueryData(queryKeys.cart, await removeCartItem(id));
+    } catch (caught) {
+      restore(id);
+      showToast(caught instanceof AppError ? describeCommerceError(caught) : t('No pudimos actualizar tu carrito.'), 'destructive');
+      throw caught;
+    }
+    restore(id);
+  }
+
+  function scheduleRemoval(item: CartItem) {
+    if (timers.current.has(item.id)) return;
+    haptics.light();
+    setPendingRemoval((current) => [...current, item.id]);
+    const toastId = showToast(t('Quitamos {name}.', { name: item.product_name }), 'default', {
+      label: t('Deshacer'),
+      onPress: () => {
+        forget(item.id);
+        restore(item.id);
+      },
+    });
+    toastIds.current.set(item.id, toastId);
+    timers.current.set(
+      item.id,
+      setTimeout(() => void commitRemoval(item.id).catch(() => {}), ACTION_TOAST_MS + 150),
+    );
+  }
+
+  // Leaving the screen sends whatever is still waiting on its undo window.
+  useEffect(() => {
+    const pending = timers.current;
+    const toasts = toastIds.current;
+    return () => {
+      pending.forEach((timer, id) => {
+        clearTimeout(timer);
+        const toastId = toasts.get(id);
+        if (toastId !== undefined) dismissToast(toastId);
+        removeCartItem(id)
+          .then((fresh) => queryClient.setQueryData(queryKeys.cart, fresh))
+          .catch(() => queryClient.invalidateQueries({ queryKey: queryKeys.cart }));
+      });
+      pending.clear();
+    };
+  }, [queryClient]);
+
+  async function continueToCheckout() {
+    const pending = [...timers.current.keys()];
+    if (pending.length > 0) {
+      setFlushing(true);
+      pending.forEach((id) => {
+        const toastId = toastIds.current.get(id);
+        if (toastId !== undefined) dismissToast(toastId);
+      });
+      try {
+        await Promise.all(pending.map((id) => commitRemoval(id)));
+      } catch {
+        return;
+      } finally {
+        setFlushing(false);
+      }
+    }
+    router.push('/checkout');
+  }
+
+  async function onRefresh() {
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const items = cart?.items.filter((item) => !pendingRemoval.includes(item.id)) ?? [];
+  const totalsPending = items.length !== (cart?.items.length ?? 0);
+  const blockingItem = items.some((item) => !item.in_stock || !item.price_available);
+  const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  const refreshControl = <BrandRefreshControl refreshing={refreshing} onRefresh={onRefresh} />;
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -63,27 +180,35 @@ export default function CartScreen() {
       </View>
 
       {isPending ? (
-        <View style={{ gap: spacing.md, padding: spacing.lg }}>
-          <SkeletonRow />
-          <SkeletonRow />
-          <SkeletonRow />
+        <View style={{ padding: spacing.lg, gap: spacing.lg, width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
+          <View style={{ backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.hairline, overflow: 'hidden' }}>
+            {[0, 1, 2].map((row) => (
+              <SkeletonCartRow key={row} thumbWidth={isCompact ? 64 : 76} thumbHeight={isCompact ? 78 : 92} style={{ borderBottomWidth: row < 2 ? 1 : 0, borderBottomColor: colors.hairline }} />
+            ))}
+          </View>
+          <Skeleton height={52} radius={14} />
         </View>
       ) : isError || !cart ? (
-        <ErrorState error={error} message={t('No pudimos cargar tu carrito.')} onRetry={refetch} />
-      ) : cart.items.length === 0 ? (
-        <EmptyState
-          icon={ShoppingCart}
-          title={t('Tu carrito está vacío')}
-          message={t('Equipo, gear y productos que se suman a tu historia.')}
-          actionLabel={t('Ver colecciones')}
-          onAction={() => router.replace('/store')}
-        />
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }} refreshControl={refreshControl}>
+          <ErrorState error={error} message={t('No pudimos cargar tu carrito.')} onRetry={refetch} />
+        </ScrollView>
+      ) : items.length === 0 ? (
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingBottom: spacing.xxl }} refreshControl={refreshControl}>
+          <EmptyState
+            icon={ShoppingCart}
+            title={t('Tu carrito está vacío')}
+            message={t('Equipo, gear y productos que se suman a tu historia.')}
+            actionLabel={t('Ver colecciones')}
+            onAction={() => router.replace('/store')}
+          />
+        </ScrollView>
       ) : (
         <>
-          <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-            <View
+          <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl, width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} refreshControl={refreshControl}>
+            <Animated.View
+              layout={reduceMotion ? undefined : LinearTransition.springify().damping(22).stiffness(200)}
               style={{
-                marginHorizontal: spacing.lg,
+                marginHorizontal: isCompact ? spacing.md : spacing.lg,
                 marginTop: spacing.xs,
                 backgroundColor: colors.card,
                 borderRadius: radius.lg,
@@ -93,14 +218,18 @@ export default function CartScreen() {
                 overflow: 'hidden',
                 ...shadows.soft,
               }}>
-              {cart.items.map((item, index) => (
-                <StaggerItem key={item.id} index={index}>
-                  <CartRow item={item} last={index === cart.items.length - 1} />
-                </StaggerItem>
+              {items.map((item, index) => (
+                <Animated.View
+                  key={item.id}
+                  entering={listEntering(index, reduceMotion)}
+                  exiting={reduceMotion ? undefined : FadeOutLeft.duration(220)}
+                  layout={reduceMotion ? undefined : LinearTransition.springify().damping(22).stiffness(200)}>
+                  <CartRow item={item} last={index === items.length - 1} compact={isCompact} onRemove={() => scheduleRemoval(item)} />
+                </Animated.View>
               ))}
-            </View>
+            </Animated.View>
 
-            <View style={{ paddingHorizontal: spacing.lg, marginTop: spacing.lg, gap: spacing.xs }}>
+            <View style={{ paddingHorizontal: isCompact ? spacing.md : spacing.lg, marginTop: spacing.lg, gap: spacing.xs }}>
               <AppText variant="eyebrow" tone="subtle">{t('Cupón')}</AppText>
               {cart.coupon ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm }}>
@@ -144,14 +273,27 @@ export default function CartScreen() {
               )}
             </View>
 
-            <AppText variant="caption" style={{ color: colors.subtle, paddingHorizontal: spacing.lg, marginTop: spacing.md }}>
+            <AppText variant="caption" style={{ color: colors.subtle, paddingHorizontal: isCompact ? spacing.md : spacing.lg, marginTop: spacing.md }}>
               {t('Los precios y el total los calcula nuestro sistema y se confirman al crear tu pedido.')}
             </AppText>
           </ScrollView>
 
           {/* Sticky summary — always visible while the list scrolls. Server-computed values only. */}
           <StickyFooter>
-            <View style={{ gap: 4, paddingBottom: spacing.xs }} accessible accessibilityLabel={
+            <View style={{ width: '100%', maxWidth: MAX_CONTENT_WIDTH - spacing.lg * 2, alignSelf: 'center', gap: spacing.xs }}>
+            {totalsPending ? (
+              <Animated.View entering={FadeIn.duration(160)} style={{ gap: 8, paddingBottom: spacing.xs }} accessible accessibilityLabel={t('Actualizando el total…')}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText style={{ fontFamily: fontFamily.regular, fontSize: 15, color: colors.muted }}>{t('Actualizando el total…')}</AppText>
+                  <Skeleton width={72} height={14} />
+                </View>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText style={{ fontFamily: fontFamily.semibold, fontSize: 18, color: colors.foreground }}>{t('Total')}</AppText>
+                  <Skeleton width={104} height={20} />
+                </View>
+              </Animated.View>
+            ) : (
+            <Animated.View entering={FadeIn.duration(200)} style={{ gap: 4, paddingBottom: spacing.xs }} accessible accessibilityLabel={
                 cart.discount_minor > 0
                   ? t('Resumen. Subtotal {subtotal}, descuento {discount}, total {total}', {
                       subtotal: formatMoney(cart.subtotal_minor, cart.currency),
@@ -166,9 +308,11 @@ export default function CartScreen() {
               <TotalRow label={t('Subtotal')} value={formatMoney(cart.subtotal_minor, cart.currency)} />
               {cart.discount_minor > 0 ? <TotalRow label={cart.coupon ? t('Descuento · {code}', { code: cart.coupon.code }) : t('Descuento')} value={`−${formatMoney(cart.discount_minor, cart.currency)}`} gold /> : null}
               <TotalRow label={t('Total')} value={formatMoney(cart.total_minor, cart.currency)} strong />
-            </View>
+            </Animated.View>
+            )}
             {blockingItem ? <InlineError message={t('Quita o actualiza los productos marcados para continuar.')} /> : null}
-            <AppButton label={t('Continuar al pago')} icon={Lock} onPress={() => router.push('/checkout')} disabled={blockingItem} />
+            <AppButton label={t('Continuar al pago')} icon={Lock} onPress={continueToCheckout} loading={flushing} disabled={blockingItem || flushing} />
+            </View>
           </StickyFooter>
         </>
       )}
@@ -176,11 +320,10 @@ export default function CartScreen() {
   );
 }
 
-function CartRow({ item, last }: { item: CartItem; last: boolean }) {
+function CartRow({ item, last, compact, onRemove }: { item: CartItem; last: boolean; compact: boolean; onRemove: () => void }) {
   const { t } = useI18n();
   const updateItem = useUpdateCartItem();
-  const removeItem = useRemoveCartItem();
-  const busy = updateItem.isPending || removeItem.isPending;
+  const busy = updateItem.isPending;
 
   function onError(error: unknown) {
     showToast(error instanceof AppError ? describeCommerceError(error) : t('No pudimos actualizar tu carrito.'), 'destructive');
@@ -197,7 +340,7 @@ function CartRow({ item, last }: { item: CartItem; last: boolean }) {
   const cheer = item.cheer_link ? t('Abre: {title}', { title: item.cheer_link.title }) : null;
   const details = [...(sizeColor.length > 0 ? sizeColor : item.variant_name ? [item.variant_name] : []), item.event_edition_name, portrait, cheer].filter(Boolean) as string[];
 
-  const remove = () => removeItem.mutate(item.id, { onError, onSuccess: () => showToast(t('Quitamos {name}.', { name: item.product_name }), 'default') });
+  const remove = onRemove;
 
   return (
     <ReanimatedSwipeable
@@ -216,9 +359,9 @@ function CartRow({ item, last }: { item: CartItem; last: boolean }) {
           </AppText>
         </Pressable>
       )}>
-      <View style={{ flexDirection: 'row', gap: spacing.md, padding: spacing.md, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.hairline, backgroundColor: colors.card, opacity: busy ? 0.6 : 1 }}>
+      <View style={{ flexDirection: 'row', gap: compact ? spacing.sm : spacing.md, padding: compact ? spacing.sm : spacing.md, borderBottomWidth: last ? 0 : 1, borderBottomColor: colors.hairline, backgroundColor: colors.card, opacity: busy ? 0.6 : 1 }}>
         <Pressable onPress={() => router.push(`/store/${item.product_slug}`)} accessibilityRole="imagebutton" accessibilityLabel={t('Ver {name}', { name: item.product_name })}>
-          <CartItemThumb item={item} width={76} height={92} />
+          <CartItemThumb item={item} width={compact ? 64 : 76} height={compact ? 78 : 92} />
         </Pressable>
 
         <View style={{ flex: 1, justifyContent: 'space-between' }}>
